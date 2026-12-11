@@ -8,7 +8,7 @@
 #
 # Usage:
 #   infra/amplify-role.sh <app-name> <env> <bucket-name> <agent-runtime-arn>
-#   infra/amplify-role.sh grwu preview  grwuagent-files... arn:aws:bedrock-agentcore:us-east-1:123:runtime/grwu_voice-abc
+#   infra/amplify-role.sh grwu-app preview  grwuagent-files... arn:aws:bedrock-agentcore:us-east-1:123:runtime/grwu_voice-abc
 #
 # Uses your current AWS credentials (AWS_PROFILE) and AWS_REGION (default us-east-1).
 # Prints the role ARN for `aws amplifygen3 env edit --role-arn`.

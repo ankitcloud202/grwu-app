@@ -30,8 +30,8 @@ Write down the two stack outputs: `BucketName` and `AgentRuntimeArn`.
 The app's server code calls Claude (the `bedrock-mantle` endpoint) and signs the AgentCore WebSocket URL. Amplify has no first-party integration for these two services, so each environment runs in `full` role-permissions mode with a role of our own. The role grants only what GRWU needs. Read `infra/amplify-role.sh` to see each permission.
 
 ```bash
-infra/amplify-role.sh grwu preview    <BucketName> <AgentRuntimeArn>
-infra/amplify-role.sh grwu production <BucketName> <AgentRuntimeArn>
+infra/amplify-role.sh grwu-app preview    <BucketName> <AgentRuntimeArn>
+infra/amplify-role.sh grwu-app production <BucketName> <AgentRuntimeArn>
 ```
 
 Each command prints one role ARN.
@@ -39,7 +39,7 @@ Each command prints one role ARN.
 ## 3. Create the Amplify app
 
 ```bash
-aws amplifygen3 create --name grwu --role-permissions-mode full
+aws amplifygen3 create --name grwu-app --role-permissions-mode full
 aws amplifygen3 env edit --env preview    --role-arn <preview role ARN>
 aws amplifygen3 env edit --env production --role-arn <production role ARN>
 ```
@@ -49,8 +49,8 @@ aws amplifygen3 env edit --env production --role-arn <production role ARN>
 ## 4. Connect the bucket and the agent
 
 ```bash
-aws amplifygen3 integration connect s3 --name grwu_files --id <BucketName> --app grwu --env preview --env production
-aws amplifygen3 var set AGENT_RUNTIME_ARN <AgentRuntimeArn> --app grwu -e preview -e production
+aws amplifygen3 integration connect s3 --name grwu_files --id <BucketName> --app grwu-app --env preview --env production
+aws amplifygen3 var set AGENT_RUNTIME_ARN <AgentRuntimeArn> --app grwu-app -e preview -e production
 ```
 
 The S3 integration gives the app `BUCKET_NAME` and `BUCKET_REGION`. Amplify sets `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY` itself.
@@ -108,6 +108,6 @@ AGENT_RUNTIME_ARN=<AgentRuntimeArn>
 
 ## Clean up
 
-- `aws amplifygen3 app delete --app grwu --yes` deletes the app, its environments and the backend data.
+- `aws amplifygen3 app delete --app grwu-app --yes` deletes the app, its environments and the backend data.
 - `cd infra/agent && npx cdk destroy` deletes the agent. The bucket is kept (`RETAIN`). Empty it and delete it yourself if you do not need its files.
 - Delete the unused `PowerUserAccess` roles that `create` made. `aws amplifygen3 env get -e <env> --output json` shows the role each environment uses.
