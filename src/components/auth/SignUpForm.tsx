@@ -7,7 +7,7 @@ import { Check, EnvelopeSimple, LockSimple, User, UsersThree } from "@phosphor-i
 import { authErrorMessage } from "@/lib/auth-errors";
 import { backend } from "@/lib/backend";
 import { api, clearPendingInvite, pendingInvite } from "@/lib/data";
-import { GoogleButton, PasswordField, SubmitButton, TextField } from "./fields";
+import { PasswordField, SubmitButton, TextField } from "./fields";
 import styles from "./form.module.css";
 
 const steps = ["Your account", "Your team"] as const;
@@ -94,11 +94,6 @@ export function SignUpForm() {
     }
   }
 
-  function onGoogle() {
-    // TODO: add Google under backend.auth.socialProviders in amplify.jsonc, then call
-    // backend().auth.signIn.social({ provider: "google" }) here. New Google users go to step 2.
-    setError("Google sign-up is not set up yet. Use your email for now.");
-  }
 
   return (
     <>
@@ -129,8 +124,6 @@ export function SignUpForm() {
           </div>
 
           <form className={styles.form} onSubmit={submitAccount} noValidate>
-            <GoogleButton onClick={onGoogle} label="Sign up with Google" />
-            <div className={styles.divider}>or</div>
 
             <TextField
               id="signup-name"

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { HeroArt } from "@/components/home/HeroArt";
 import { LiquidGlass } from "@/components/brand/LiquidGlass";
+import { ParrotPeek } from "@/components/brand/ParrotPeek";
 import styles from "./AuthVisual.module.css";
 
 type Line = { who: "persona" | "you"; name: string; text: string };
@@ -15,7 +16,7 @@ const script: Line[] = [
   { who: "you", name: "You", text: "Then it is twenty-two months. Still inside the budget cycle." },
 ];
 
-const LINE_MS = 3400;
+const LINE_MS = 4600;
 
 /**
  * Motion piece for the auth pages: the GRWU mark becomes a live voice waveform
@@ -54,19 +55,23 @@ export function AuthVisual() {
           <i className={styles.b4} />
         </div>
 
-        <div className={styles.card}>
-          <LiquidGlass />
-          <div className={styles.cardHead}>
-            <span className={styles.liveTag}>
-              <span className={styles.liveDot} />
-              Live rehearsal
-            </span>
-            <span className={styles.timer}>{time}</span>
+        <div className={styles.cardWrap}>
+          {/* Before the card in the DOM, so the card paints over it: the parrot peeks over its top edge. */}
+          <ParrotPeek className={styles.peek} />
+          <div className={styles.card}>
+            <LiquidGlass />
+            <div className={styles.cardHead}>
+              <span className={styles.liveTag}>
+                <span className={styles.liveDot} />
+                Live rehearsal
+              </span>
+              <span className={styles.timer}>{time}</span>
+            </div>
+            <p key={index} className={styles.line} aria-live="off">
+              <span className={line.who === "persona" ? styles.whoPersona : styles.whoYou}>{line.name}</span>
+              {line.text}
+            </p>
           </div>
-          <p key={index} className={styles.line} aria-live="off">
-            <span className={line.who === "persona" ? styles.whoPersona : styles.whoYou}>{line.name}</span>
-            {line.text}
-          </p>
         </div>
       </div>
 

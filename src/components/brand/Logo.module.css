@@ -6,6 +6,11 @@
   clip-path: inset(0 round 23%);
 }
 
+/* The eyes glide toward the pointer (Logo.tsx sets the transform). */
+.eyes {
+  transition: transform 0.18s ease-out;
+}
+
 .bird,
 .shadow,
 .jaw,

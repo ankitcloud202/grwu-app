@@ -1,21 +1,68 @@
+"use client";
+
+import { useEffect, useRef } from "react";
 import styles from "./Logo.module.css";
+
+/* How far the pupils may travel from the centre, in viewBox units (the tile is 520 wide). */
+const EYE_REACH_X = 26;
+const EYE_REACH_Y = 18;
 
 type LogoMarkProps = {
   size?: number;
   className?: string;
   /** "onDark" (default) adds a faint white ring so the Sky Blue tile stands out on dark or blue backgrounds. */
   variant?: "onDark" | "onLight";
-  /** Talk and hop. Defaults to true. Motion stops for users who prefer reduced motion. */
+  /** Talk, hop and follow the mouse with its eyes. Defaults to true. Stops for reduced motion. */
   animated?: boolean;
 };
 
 /*
   The GRWU mark: the parrot mascot, because parrots talk and GRWU is about speaking out loud.
   A vector copy of branding/mascot/grwu-parrot.png (candidate A2 from the ip-as-logo skill),
-  split into parts so the beak can talk and the bird can hop. Colours: branding/tokens.css.
+  split into parts so the beak can talk and the bird can hop. Its open eyes follow the mouse
+  anywhere on the page (fine pointers only). Colours: branding/tokens.css.
   The viewBox crops the 1024 px master to the face, like an app icon: the body runs off the bottom.
 */
 export function LogoMark({ size = 32, className, variant = "onDark", animated = true }: LogoMarkProps) {
+  const eyes = useRef<SVGGElement>(null);
+
+  // The eyes look toward the pointer: offset by direction, eased by distance (a mouse far away
+  // gets the full reach). One rAF per frame at most; back to centre when the pointer leaves.
+  useEffect(() => {
+    const el = eyes.current;
+    if (!animated || !el) return;
+    if (!window.matchMedia("(pointer: fine)").matches) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let frame = 0;
+    let px = 0;
+    let py = 0;
+    const apply = () => {
+      frame = 0;
+      const box = el.ownerSVGElement?.getBoundingClientRect();
+      if (!box) return;
+      const dx = px - (box.left + box.width / 2);
+      const dy = py - (box.top + box.height * 0.6);
+      const dist = Math.hypot(dx, dy) || 1;
+      const pull = Math.min(1, dist / 160);
+      el.style.transform = `translate(${(dx / dist) * EYE_REACH_X * pull}px, ${(dy / dist) * EYE_REACH_Y * pull}px)`;
+    };
+    const move = (e: PointerEvent) => {
+      px = e.clientX;
+      py = e.clientY;
+      if (!frame) frame = requestAnimationFrame(apply);
+    };
+    const reset = () => {
+      el.style.transform = "";
+    };
+    window.addEventListener("pointermove", move, { passive: true });
+    document.documentElement.addEventListener("pointerleave", reset);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("pointermove", move);
+      document.documentElement.removeEventListener("pointerleave", reset);
+    };
+  }, [animated]);
+
   return (
     <svg
       viewBox="262 132 520 520"
@@ -46,9 +93,9 @@ export function LogoMark({ size = 32, className, variant = "onDark", animated = 
         {/* Face */}
         <ellipse cx="342" cy="496" rx="50" ry="38" fill="var(--grwu-parrot-cheek)" />
         <ellipse cx="704" cy="496" rx="50" ry="38" fill="var(--grwu-parrot-cheek)" />
-        <g fill="none" stroke="var(--grwu-ink)" strokeWidth="13" strokeLinecap="round">
-          <path d="M352 438 Q385 468 418 438" />
-          <path d="M634 438 Q667 468 700 438" />
+        <g ref={eyes} className={styles.eyes} fill="var(--grwu-ink)">
+          <circle cx="385" cy="446" r="30" />
+          <circle cx="667" cy="446" r="30" />
         </g>
 
         {/* Beak: the mouth opens and the lower beak drops as it talks. */}

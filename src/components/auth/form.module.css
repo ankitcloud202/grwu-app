@@ -219,23 +219,6 @@
 .spin { animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-.divider {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  font: 500 var(--grwu-text-xs) / 1 var(--grwu-font-mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--grwu-slate);
-}
-.divider::before,
-.divider::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: color-mix(in srgb, var(--grwu-slate) 25%, transparent);
-}
-
 .alt {
   margin: 24px 0 0;
   font-size: var(--grwu-text-sm);

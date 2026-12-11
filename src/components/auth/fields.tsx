@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type InputHTMLAttributes, type ReactNode } from "react";
-import { Eye, EyeSlash, GoogleLogo, CircleNotch } from "@phosphor-icons/react";
+import { Eye, EyeSlash, CircleNotch } from "@phosphor-icons/react";
 import styles from "./form.module.css";
 
 type TextFieldProps = InputHTMLAttributes<HTMLInputElement> & {
@@ -80,15 +80,6 @@ export function PasswordField({ after, ...props }: PasswordFieldProps) {
       )}
       {after}
     </div>
-  );
-}
-
-export function GoogleButton({ onClick, label }: { onClick: () => void; label: string }) {
-  return (
-    <button type="button" className={styles.secondary} onClick={onClick}>
-      <GoogleLogo size={20} weight="bold" aria-hidden="true" />
-      {label}
-    </button>
   );
 }
 

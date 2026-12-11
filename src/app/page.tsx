@@ -1,7 +1,6 @@
-import Link from "next/link";
-import { Play } from "@phosphor-icons/react/ssr";
 import { LiquidGlass } from "@/components/brand/LiquidGlass";
 import { HeroArt } from "@/components/home/HeroArt";
+import { HeroCta } from "@/components/home/HeroCta";
 import { SiteNav } from "@/components/home/SiteNav";
 import {
   Faq,
@@ -83,15 +82,7 @@ export default function Home() {
               Rehearse the room <em>before</em> you walk into it.
             </h1>
             <div className={styles.cta}>
-              <Link className={`${styles.btn} ${styles.btnLight}`} href="/sign-up" data-anim="cta" data-magnetic>
-                <span className={styles.dot} data-pulse />
-                Start a dry run
-              </Link>
-              <Link className={`${styles.btn} ${styles.btnGlass}`} href="#demo" data-anim="cta-glass" data-magnetic>
-                <LiquidGlass bezel={14} strength={24} />
-                <Play size={16} weight="fill" aria-hidden="true" />
-                Watch a 60s demo
-              </Link>
+              <HeroCta />
             </div>
           </div>
         </div>

@@ -7,7 +7,7 @@ import { EnvelopeSimple, LockSimple } from "@phosphor-icons/react";
 import { authErrorMessage, safeNext } from "@/lib/auth-errors";
 import { backend } from "@/lib/backend";
 import { api, clearPendingInvite, pendingInvite } from "@/lib/data";
-import { GoogleButton, PasswordField, SubmitButton, TextField } from "./fields";
+import { PasswordField, SubmitButton, TextField } from "./fields";
 import styles from "./form.module.css";
 
 export function SignInForm() {
@@ -50,11 +50,6 @@ export function SignInForm() {
     }
   }
 
-  function onGoogle() {
-    // TODO: add Google under backend.auth.socialProviders in amplify.jsonc, then call
-    // backend().auth.signIn.social({ provider: "google" }) here.
-    setError("Google sign-in is not set up yet. Use your email for now.");
-  }
 
   return (
     <>
@@ -66,8 +61,6 @@ export function SignInForm() {
       </div>
 
       <form className={styles.form} onSubmit={onSubmit} noValidate>
-        <GoogleButton onClick={onGoogle} label="Continue with Google" />
-        <div className={styles.divider}>or</div>
 
         <TextField
           id="signin-email"

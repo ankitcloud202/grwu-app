@@ -1,0 +1,42 @@
+/*
+  One 9s loop: rise (0.8s), look left (~2s), look right (~3.4s), centre (4.3s),
+  duck (5s), hidden until 9s.
+*/
+.window {
+  display: block;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.head {
+  display: block;
+  width: 100%;
+  height: auto;
+  transform: translateY(105%);
+  animation: parrot-peek 9s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.eyes {
+  animation: parrot-look 9s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+/* The body only rises and ducks; the eyes do the looking. */
+@keyframes parrot-peek {
+  0% { transform: translateY(105%); }
+  9%, 48% { transform: translateY(0); }
+  56%, 100% { transform: translateY(105%); }
+}
+
+@keyframes parrot-look {
+  0%, 15% { transform: translateX(0); }
+  22%, 28% { transform: translateX(-22px); }
+  37%, 43% { transform: translateX(22px); }
+  48%, 100% { transform: translateX(0); }
+}
+
+/* Without motion it just sits there, peeking. */
+@media (prefers-reduced-motion: reduce) {
+  .head,
+  .eyes { animation: none; }
+  .head { transform: translateY(0); }
+}

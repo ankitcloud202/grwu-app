@@ -108,23 +108,62 @@
   transition: transform 0.15s, background-color 0.2s;
 }
 .btn:hover { transform: translateY(-1px); }
-/* GSAP moves magnetic buttons; a CSS transform transition would fight it. */
-.btn[data-magnetic] { transition: background-color 0.2s; }
-.btn[data-magnetic]:hover { transform: none; }
+/* Main hero button: lifts a little on hover, the arrow slides forward, and it presses in on click. */
+.push {
+  transition: transform 0.3s ease-out, box-shadow 0.3s ease-out;
+}
+.push:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px -12px color-mix(in srgb, var(--grwu-ink) 55%, transparent);
+}
+.push:active {
+  transform: translateY(0) scale(0.985);
+  box-shadow: none;
+  transition-duration: 0.12s;
+}
+.pushArrow { transition: transform 0.3s ease-out; }
+.push:hover .pushArrow { transform: translateX(2px); }
+/* Two labels in one grid cell. HeroCta measures both into --w-a and --w-b, so the area hugs
+   the visible label and eases to the other width on hover. */
+.swap {
+  display: grid;
+  overflow: hidden;
+  line-height: 1.25;
+  width: var(--w-a, auto);
+  transition: width 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+.swap > span {
+  grid-area: 1 / 1;
+  width: max-content;
+  white-space: nowrap;
+  transition: transform 0.4s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 0.4s ease-out;
+}
+.swap > span:last-child {
+  transform: translateY(40%);
+  opacity: 0;
+}
+.push:hover .swap,
+.push:focus-visible .swap { width: var(--w-b, auto); }
+.push:hover .swap > span:first-child,
+.push:focus-visible .swap > span:first-child {
+  transform: translateY(-40%);
+  opacity: 0;
+}
+.push:hover .swap > span:last-child,
+.push:focus-visible .swap > span:last-child {
+  transform: translateY(0);
+  opacity: 1;
+  transition-delay: 0.1s;
+}
+/* The outgoing label fades quickly, so the two barely overlap. */
+.push:hover .swap > span:first-child,
+.push:focus-visible .swap > span:first-child {
+  transition-duration: 0.4s, 0.18s;
+}
+.push:focus-visible .pushArrow { transform: translateX(2px); }
 .btnLight {
   background: var(--grwu-white);
   color: var(--grwu-ink);
-}
-.btnGlass {
-  composes: glass;
-  color: var(--grwu-white);
-}
-.dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--grwu-pink);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--grwu-pink) 25%, transparent);
 }
 
 /* Stage: card top right, copy bottom left, so the hero fits one screen and the CTA stays visible. */
@@ -318,4 +357,7 @@
 @media (prefers-reduced-motion: reduce) {
   .wave i { animation: none; }
   .btn { transition: none; }
+  .swap,
+  .swap > span,
+  .pushArrow { transition: none; }
 }

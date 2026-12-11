@@ -17,10 +17,8 @@
   </g>
   <ellipse cx="342" cy="496" rx="50" ry="38" fill="#F7D7EA"/>
   <ellipse cx="704" cy="496" rx="50" ry="38" fill="#F7D7EA"/>
-  <g fill="none" stroke="#070B24" stroke-width="13" stroke-linecap="round">
-    <path d="M352 438 Q385 468 418 438"/>
-    <path d="M634 438 Q667 468 700 438"/>
-  </g>
+  <circle cx="385" cy="446" r="30" fill="#070B24"/>
+  <circle cx="667" cy="446" r="30" fill="#070B24"/>
   <rect x="482" y="452" width="80" height="28" rx="6" fill="#070B24"/>
   <path d="M482 478 L562 478 C560 500 544 516 522 516 C500 516 484 500 482 478 Z" fill="#D83995"/>
   <path d="M480 456 C480 420 500 394 522 394 C544 394 564 420 564 456 Z" fill="#D83995"/>
