@@ -1,0 +1,79 @@
+# GRWU · Get Ready With Us
+
+GRWU (said "grew") is a voice AI rehearsal app for teams. Before a board review, a renewal call or a client dry run, you rehearse it out loud with a live AI audience that pushes back. Then you get a readiness score and the three fixes that matter most.
+
+## Who it is for
+
+The account manager two days before a renewal call. The founder before a board meeting. The consultant before a client dry run. These people know their material, but they have not yet said it out loud to someone who asks the hard questions.
+
+## How it works
+
+1. **Brief.** Tell GRWU about the meeting: who is in the room, what they care about, and the messages you must land. Upload your deck (PDF or PPTX) if you have one.
+2. **Plan.** Claude reads the brief and the deck. Then it writes a realistic persona, an opening line and five hard questions aimed at the weak spots.
+3. **Rehearse.** Speak with the persona in real time. Amazon Nova 2.5 Sonic runs the voice conversation on Amazon Bedrock AgentCore. When an answer is vague, the persona asks Claude for a sharper follow-up.
+4. **Feedback.** Claude scores the transcript against your own brief. You get message coverage, answers to the hard questions, pace and filler words, timing, three fixes, and a better version of your weakest answer.
+5. **Team.** Invite colleagues with a link. Owners see who practises. A member's scores stay private until that member shares them.
+
+## Architecture
+
+| Part | Service |
+|---|---|
+| Web app, hosting, server routes | **AWS Amplify Gen 3** (Next.js 16 adapter) |
+| Database | Amplify Gen 3 backend: managed Postgres with row level security (`migrations/`) |
+| Sign-in | Amplify Gen 3 auth (email and password) |
+| Data API | Amplify Gen 3 Data API. The browser reads only its own rows; RLS enforces this. |
+| Files | Amazon S3 through an Amplify S3 integration. Decks go from the browser to S3 with presigned URLs. |
+| Plans and feedback | Claude Sonnet in Amazon Bedrock |
+| Live voice agent | Amazon Bedrock AgentCore Runtime + Strands `BidiAgent` + Amazon Nova 2.5 Sonic (`ai-backend/`) |
+
+```
+Browser ──HTTPS──> Amplify Gen 3 (Next.js) ──> Postgres (RLS) · S3 · Claude on Bedrock
+   │                       │
+   │                       └── signs a short-lived WebSocket URL
+   └──WebSocket (audio)──> AgentCore Runtime (Nova 2.5 Sonic) ──> S3 transcript
+```
+
+The audio goes straight from the browser to AgentCore, so it never passes through the web servers. The agent reads its brief from S3 and writes the transcript back to S3. It has no access to the database.
+
+### Access model
+
+- `rehearsals`, `sessions`, `feedback`: a signed-in user reads only their own rows through the Data API. A user can change one column only: `feedback.shared_with_owner`.
+- `teams`, `memberships`, `invites`: no grants to browser roles. Only the server routes in `src/app/api` change them. Each route checks the caller's session and role first.
+
+## Repository
+
+```
+amplify.jsonc          Amplify Gen 3 app: build, sign-in settings
+migrations/            Postgres schema, grants and RLS policies
+src/app/               Next.js pages and API routes (src/app/api)
+src/lib/server/        Server-only code: auth, database, S3, Claude, AgentCore URL signing
+src/lib/backend.ts     Browser client for the Amplify Gen 3 backend
+ai-backend/            Voice agent (Python, uv) for AgentCore Runtime
+infra/agent/           CDK app: AgentCore runtime and the S3 bucket
+infra/amplify-role.sh  Least-privilege IAM role for each Amplify environment
+branding/              Brand tokens and guide
+docs/DEPLOY.md         Step-by-step deploy guide
+```
+
+## Run it locally
+
+You need Node.js 22.12 or later, Docker, and AWS CLI v2.43 or later.
+
+```bash
+npm install
+aws amplifygen3 local run
+```
+
+This command starts a local Postgres, sign-in and the Data API in Docker. It applies `migrations/` and starts the app on http://localhost:3000. You can sign up, set up a team and send invites with no AWS resources. Plans, live rehearsals and feedback need the deployed agent and bucket (see [docs/DEPLOY.md](docs/DEPLOY.md)).
+
+## Deploy
+
+See [docs/DEPLOY.md](docs/DEPLOY.md).
+
+## Checks
+
+```bash
+npm run typecheck
+npm run lint
+npm run build
+```

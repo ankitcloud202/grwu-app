@@ -1,0 +1,56 @@
+/*
+  GRWU brand tokens
+  Import once, then use the variables. Do not hard-code brand colors anywhere else.
+
+  Fonts (Google Fonts):
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+*/
+
+:root {
+  /* Core palette */
+  --grwu-sky: #0090C6;        /* Sky Blue: primary brand color, links, focus, data */
+  --grwu-white: #FCFFFF;      /* White: text on dark, light surfaces */
+  --grwu-pink: #D83995;       /* Hot Pink: accent, used sparingly (highlights, live state) */
+
+  /* Supporting neutrals (tinted toward Sky Blue) */
+  --grwu-ink: #070B24;        /* Deep navy: dark backgrounds, body text on light */
+  --grwu-ink-2: #121A45;      /* Raised dark surface */
+  --grwu-mist: #E7F2F8;       /* Pale sky: light section background */
+  --grwu-slate: #5A6585;      /* Secondary text on light */
+
+  /* Tints */
+  --grwu-sky-soft: #CCEAF5;
+  --grwu-pink-soft: #F7D7EA;
+
+  /* Glass (for cards and the nav pill on top of imagery) */
+  --grwu-glass: rgba(252, 255, 255, 0.14);
+  --grwu-glass-strong: rgba(252, 255, 255, 0.22);
+  --grwu-glass-line: rgba(252, 255, 255, 0.28);
+  --grwu-glass-blur: 18px;
+
+  /* Signature gradient: the "voice" blur behind the hero */
+  --grwu-gradient: radial-gradient(60% 70% at 30% 30%, var(--grwu-sky) 0%, transparent 70%),
+                   radial-gradient(55% 60% at 70% 75%, var(--grwu-pink) 0%, transparent 70%),
+                   linear-gradient(160deg, #0B1A5C 0%, var(--grwu-ink) 100%);
+
+  /* Type */
+  --grwu-font-sans: "Geist", "Inter", "Helvetica Neue", Arial, sans-serif;
+  --grwu-font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Type scale (1.25 ratio, 16px base) */
+  --grwu-text-xs: 0.75rem;    /* 12 labels, mono */
+  --grwu-text-sm: 0.875rem;   /* 14 captions */
+  --grwu-text-md: 1rem;       /* 16 body */
+  --grwu-text-lg: 1.25rem;    /* 20 lead */
+  --grwu-text-xl: 1.953rem;   /* 31 section title */
+  --grwu-text-2xl: 3.052rem;  /* 49 page title */
+  --grwu-text-hero: clamp(2.75rem, 6.4vw, 5.25rem); /* hero headline, weight 300 */
+
+  /* Shape and space */
+  --grwu-radius-sm: 10px;
+  --grwu-radius-md: 18px;
+  --grwu-radius-pill: 999px;
+  --grwu-space: 8px;
+}

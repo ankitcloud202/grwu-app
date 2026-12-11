@@ -1,0 +1,55 @@
+/*
+  Global base styles. Brand values live in branding/tokens.css (imported in layout.tsx).
+  Only the font wiring is set here: next/font self-hosts Geist under a generated family
+  name, so the brand font tokens point at the next/font variables.
+*/
+:root {
+  --grwu-font-sans: var(--font-geist-sans), "Inter", "Helvetica Neue", Arial, sans-serif;
+  --grwu-font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  max-width: 100vw;
+  overflow-x: hidden;
+}
+
+body {
+  background: var(--grwu-ink);
+  color: var(--grwu-white);
+  font-family: var(--grwu-font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--grwu-sky);
+  outline-offset: 3px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Landing motion gate: set before first paint by the home page, removed by GSAP (HeroMotion). */
+html.motion-pending [data-anim] { visibility: hidden; }

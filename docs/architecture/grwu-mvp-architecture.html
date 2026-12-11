@@ -1,0 +1,604 @@
+<title>GRWU MVP Architecture</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  /* Layout: one reading column with a sticky contents rail on wide screens. Same system as GRWU-ARC-001; the MVP badge uses the amber token. */
+  :root {
+    --bg: #F2F4F8;
+    --surface: #FFFFFF;
+    --ink: #15203A;
+    --muted: #55607A;
+    --line: #D8DDE9;
+    --accent: #2350C8;
+    --accent-soft: #DEE6FA;
+    --sun: #E39A12;
+    --sun-soft: #FDF0D6;
+    --red: #B4233A;
+    --red-soft: #FBE3E7;
+    --font-display: "Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif;
+    --font-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #10162A; --surface: #19213A; --ink: #E8ECF7; --muted: #A3ACC6; --line: #2E3858;
+      --accent: #7FA2FF; --accent-soft: #1E2C55; --sun: #FFC04D; --sun-soft: #3A3020;
+      --red: #FF8A9C; --red-soft: #3D1E28; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #10162A; --surface: #19213A; --ink: #E8ECF7; --muted: #A3ACC6; --line: #2E3858;
+    --accent: #7FA2FF; --accent-soft: #1E2C55; --sun: #FFC04D; --sun-soft: #3A3020;
+    --red: #FF8A9C; --red-soft: #3D1E28; color-scheme: dark;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.6;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .shell {
+    max-width: 72rem; margin: 0 auto; padding-block: 2.5rem 4rem;
+    display: grid; grid-template-columns: 14rem minmax(0, 1fr); gap: 3rem;
+  }
+  nav.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 1.5rem); align-self: start; font-size: 0.9rem; }
+  nav.toc p { font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 0.5rem; }
+  nav.toc ol { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.15rem; counter-reset: t; }
+  nav.toc li { counter-increment: t; }
+  nav.toc a { color: var(--muted); text-decoration: none; display: block; padding: 0.15rem 0; }
+  nav.toc a::before { content: counter(t) ". "; font-family: var(--font-mono); font-size: 0.8rem; }
+  nav.toc a:hover, nav.toc a:focus-visible { color: var(--accent); }
+  main { min-width: 0; max-width: 50rem; counter-reset: sec; }
+  h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; margin: 0; text-wrap: balance; }
+  h1 { font-size: clamp(2.2rem, 6.5vw, 3.6rem); font-weight: 800; letter-spacing: -0.02em; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+  .badge { font-family: var(--font-mono); font-size: 0.9rem; font-weight: 600; letter-spacing: 0.1em; background: var(--sun-soft); color: var(--ink); border: 1px solid var(--sun); border-radius: 0.4rem; padding: 0.2rem 0.6rem; }
+  h2 { font-size: 1.55rem; font-weight: 700; margin-bottom: 0.9rem; counter-increment: sec; }
+  h2::before { content: counter(sec) "  "; color: var(--accent); font-weight: 800; }
+  h3 { font-size: 1.12rem; font-weight: 700; margin: 1.5rem 0 0.5rem; }
+  section { margin-top: 3rem; scroll-margin-top: 1.5rem; }
+  p { margin: 0 0 0.75rem; max-width: 42rem; }
+  ul, ol { margin: 0 0 0.75rem; padding-left: 1.3rem; max-width: 42rem; }
+  li { margin-bottom: 0.3rem; }
+  a { color: var(--accent); }
+  code { font-family: var(--font-mono); font-size: 0.86em; background: var(--accent-soft); padding: 0.05rem 0.35rem; border-radius: 0.3rem; }
+  .eyebrow { font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 0.6rem; }
+  .lede { font-size: 1.25rem; max-width: 40rem; margin: 0.9rem 0 1.5rem; }
+  .control { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); margin: 0; border: 1px solid var(--line); border-radius: 0.6rem; background: var(--surface); overflow: hidden; }
+  .control div { padding: 0.65rem 0.9rem; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-bottom: -1px; }
+  .control dt { font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .control dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .scope { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 0.5rem 0 1rem; }
+  .scope > div { background: var(--surface); border: 1px solid var(--line); border-radius: 0.6rem; padding: 0.9rem 1.1rem; min-width: 0; }
+  .scope > div.in { border-top: 4px solid var(--accent); }
+  .scope > div.out { border-top: 4px solid var(--line); }
+  .scope h3 { margin: 0 0 0.5rem; font-size: 1rem; }
+  .scope ul { margin: 0; font-size: 0.95rem; }
+  .tbl { overflow-x: auto; margin: 0.5rem 0 1rem; border: 1px solid var(--line); border-radius: 0.6rem; background: var(--surface); }
+  table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+  th, td { text-align: left; vertical-align: top; padding: 0.6rem 0.8rem; border-bottom: 1px solid var(--line); }
+  tr:last-child td { border-bottom: 0; }
+  th { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); font-weight: 600; background: var(--bg); }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; font-family: var(--font-mono); font-size: 0.88rem; }
+  td strong { white-space: nowrap; }
+  .fig { margin: 1rem 0 1.4rem; background: var(--surface); border: 1px solid var(--line); border-radius: 0.75rem; overflow: hidden; }
+  .fig .chart { overflow-x: auto; padding: 1rem; }
+  .fig pre.mermaid { margin: 0; background: transparent; text-align: center; min-width: 32rem; }
+  .fig figcaption { font-size: 0.88rem; color: var(--muted); padding: 0.6rem 1rem; border-top: 1px solid var(--line); }
+  .fig figcaption b { font-family: var(--font-mono); font-size: 0.78rem; color: var(--accent); letter-spacing: 0.05em; margin-right: 0.4rem; }
+  .callout { border-left: 4px solid var(--sun); background: var(--sun-soft); padding: 0.7rem 1rem; border-radius: 0 0.5rem 0.5rem 0; margin: 1rem 0; max-width: 42rem; }
+  .callout.warn { border-color: var(--red); background: var(--red-soft); }
+  .callout .tag { font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.1em; display: block; margin-bottom: 0.2rem; }
+  .callout p:last-child, .callout ul:last-child { margin-bottom: 0; }
+  ol.steps { list-style: none; counter-reset: s; padding: 0; }
+  ol.steps > li { counter-increment: s; display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 0.5rem; margin-bottom: 0.45rem; }
+  ol.steps > li::before { content: counter(s); font-family: var(--font-mono); font-weight: 600; color: var(--accent); font-size: 0.9rem; padding-top: 0.12rem; }
+  .ste { display: flex; flex-wrap: wrap; gap: 0.4rem; list-style: none; padding: 0; margin: 0.5rem 0 0; }
+  .ste li { font-family: var(--font-mono); font-size: 0.75rem; background: var(--accent-soft); border-radius: 999px; padding: 0.2rem 0.7rem; margin: 0; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line); font-size: 0.88rem; color: var(--muted); }
+  @media (max-width: 900px) {
+    .shell { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; padding-block: 1.75rem 3rem; }
+    nav.toc { position: static; border: 1px solid var(--line); border-radius: 0.6rem; padding: 0.8rem 1rem; background: var(--surface); }
+    nav.toc ol { grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); }
+  }
+  @media (max-width: 600px) { .scope { grid-template-columns: 1fr; } }
+</style>
+
+<div class="shell">
+  <nav class="toc" aria-label="Contents">
+    <p>Contents</p>
+    <ol>
+      <li><a href="#scope">MVP scope</a></li>
+      <li><a href="#roles">Users and roles</a></li>
+      <li><a href="#overview">Architecture overview</a></li>
+      <li><a href="#components">Components</a></li>
+      <li><a href="#signup">Sign up and make a team</a></li>
+      <li><a href="#invite">Invite the team</a></li>
+      <li><a href="#brief">Create a rehearsal</a></li>
+      <li><a href="#live">Live rehearsal</a></li>
+      <li><a href="#feedback">Feedback</a></li>
+      <li><a href="#data">Data model</a></li>
+      <li><a href="#access">Access rules</a></li>
+      <li><a href="#security">Security basics</a></li>
+      <li><a href="#deploy">Build and deploy</a></li>
+      <li><a href="#order">Build order</a></li>
+      <li><a href="#later">After the MVP</a></li>
+      <li><a href="#open">Open items</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <header>
+      <p class="eyebrow">Solution architecture · AWS, Amazon Bedrock AgentCore, AWS Amplify</p>
+      <h1>GRWU <span class="badge">MVP</span></h1>
+      <p class="lede">This document gives the minimum architecture for GRWU. A person signs up, makes a team, and invites colleagues. Each team member then rehearses by voice with an AI persona.</p>
+      <dl class="control">
+        <div><dt>Document</dt><dd>GRWU-ARC-002</dd></div>
+        <div><dt>Revision</dt><dd>A (draft)</dd></div>
+        <div><dt>Date</dt><dd>2026-11-14</dd></div>
+        <div><dt>Region</dt><dd>us-east-1</dd></div>
+        <div><dt>Language</dt><dd>ASD-STE100</dd></div>
+      </dl>
+    </header>
+
+    <section id="scope">
+      <h2>MVP scope</h2>
+      <p>The MVP must prove one thing: teams use voice rehearsal before real events, and the feedback helps them. Thus, the MVP has the minimum number of parts. The full design is in GRWU-ARC-001.</p>
+      <div class="callout">
+        <span class="tag">NOTE</span>
+        <p>Revision B changes, after the build started: the live voice model is Amazon Nova 2.5 Sonic (model <code>amazon.nova-2-5-sonic</code>). The owner copies a one-time invite link; GRWU does not send email in the MVP. The feedback is one Lambda that reads the transcript and calls Claude Sonnet 5.5; there is no Amazon Transcribe step and no Step Functions workflow. The agent uses AgentCore Runtime direct code deployment (a zip file), not a container image.</p>
+      </div>
+      <div class="scope">
+        <div class="in">
+          <h3>In the MVP</h3>
+          <ul>
+            <li>Sign up and sign in with email and password, or with Google.</li>
+            <li>The first user makes a team and becomes the team owner.</li>
+            <li>The owner invites team members with a one-time invite link.</li>
+            <li>Three rehearsal types: presentation, customer call, client dry run.</li>
+            <li>Upload one deck or notes file for each rehearsal.</li>
+            <li>One AI persona for each rehearsal.</li>
+            <li>Voice session with Nova 2.5 Sonic.</li>
+            <li>Feedback with a readiness score and three fixes.</li>
+            <li>Owner sees team activity and shared results.</li>
+            <li>English only.</li>
+          </ul>
+        </div>
+        <div class="out">
+          <h3>Not in the MVP</h3>
+          <ul>
+            <li>Enterprise SSO (SAML, OIDC), SCIM.</li>
+            <li>Admin console, audit log export, per-team encryption keys.</li>
+            <li>Panel with more than one persona.</li>
+            <li>Cascaded voice pipeline.</li>
+            <li>Calendar, CRM, Teams, and Slack integrations.</li>
+            <li>Company content library and Knowledge Base.</li>
+            <li>Rehearsal assignments and time-point comments.</li>
+            <li>Payments. The MVP is a free pilot.</li>
+            <li>More than one region, more than one language.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="callout">
+        <span class="tag">NOTE</span>
+        <p>This document uses ASD-STE100 Simplified Technical English. AWS service names, product names, and protocol names are technical names. They stay as written by the vendor.</p>
+        <ul class="ste">
+          <li>Max 20 words per instruction</li>
+          <li>Max 25 words per description</li>
+          <li>Active voice</li>
+          <li>One instruction per sentence</li>
+          <li>Same word for the same thing</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="roles">
+      <h2>Users and roles</h2>
+      <p>The MVP has two roles. A user has one role in one team.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Role</th><th>How a user gets the role</th><th>What the role can do</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Owner</strong></td><td>Signs up without an invite. The system makes a new team for this user.</td><td>Everything a member can do. Invites and removes members. Sees team activity and shared results. Renames the team.</td></tr>
+          <tr><td><strong>Member</strong></td><td>Signs up from an invite link.</td><td>Makes rehearsals, practices, reads own feedback, and shares a result with the owner.</td></tr>
+        </tbody>
+      </table></div>
+      <p>Results are private by default. A member selects "Share with owner" for each result.</p>
+    </section>
+
+    <section id="overview">
+      <h2>Architecture overview</h2>
+      <p>The system has two parts in one AWS Region, us-east-1:</p>
+      <ul>
+        <li><strong>App backend (Amplify Gen 2):</strong> sign-in, teams, rehearsals, files, and feedback records.</li>
+        <li><strong>AI backend (AgentCore):</strong> the live voice persona.</li>
+      </ul>
+      <p>A small Step Functions workflow makes the feedback after each session.</p>
+      <figure class="fig">
+        <div class="chart"><pre class="mermaid">
+flowchart LR
+  U(["User in web browser"])
+  HOST["Amplify Hosting&lt;br&gt;React app + CloudFront"]
+
+  subgraph AMP["Amplify Gen 2 backend"]
+    AUTH["Amplify Auth&lt;br&gt;Cognito: email + Google"]
+    DATA["Amplify Data&lt;br&gt;AppSync + DynamoDB"]
+    STOR["Amplify Storage&lt;br&gt;S3"]
+    FN["Amplify Functions&lt;br&gt;Lambda: team, invite, session"]
+  end
+
+  subgraph AC["Amazon Bedrock AgentCore"]
+    RT["AgentCore Runtime&lt;br&gt;Persona agent: Pipecat"]
+    MEM["AgentCore Memory"]
+    OBS["AgentCore Observability"]
+  end
+
+  subgraph AI["Models"]
+    SONIC["Nova 2.5 Sonic&lt;br&gt;live voice"]
+    CL["Claude Sonnet 5.5&lt;br&gt;plan + feedback"]
+  end
+
+  SES["Amazon SES&lt;br&gt;invite email"]
+  SF["Step Functions&lt;br&gt;feedback workflow"]
+  TR["Amazon Transcribe&lt;br&gt;batch"]
+
+  U --> HOST
+  U --> AUTH
+  U -- "GraphQL" --> DATA
+  U -- "Upload deck" --> STOR
+  U -- "Invite, start session" --> FN
+  FN --> SES
+  FN --> CL
+  U == "Audio over WebSocket" ==> RT
+  RT --> SONIC
+  RT -- "ask_claude tool" --> CL
+  RT --> MEM
+  RT -- "Recording + transcript" --> STOR
+  STOR --> SF
+  SF --> TR
+  SF --> CL
+  SF -- "Feedback" --> DATA
+  RT -.-> OBS
+</pre></div>
+        <figcaption><b>FIG 1</b>MVP overview. The thick line is the real-time audio path. All other lines are request or event paths.</figcaption>
+      </figure>
+    </section>
+
+    <section id="components">
+      <h2>Components</h2>
+      <p>The MVP uses 13 components. Do not add a component unless an MVP feature needs it.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Component</th><th>AWS service</th><th>Function</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Web app</strong></td><td>Amplify Hosting</td><td>Builds and serves the React app through CloudFront.</td></tr>
+          <tr><td><strong>Sign-in</strong></td><td>Amplify Auth (Cognito)</td><td>Email and password with email verification. Google sign-in. Gives a JWT to the app.</td></tr>
+          <tr><td><strong>App data</strong></td><td>Amplify Data (AppSync, DynamoDB)</td><td>Keeps teams, memberships, invites, rehearsals, sessions, and feedback.</td></tr>
+          <tr><td><strong>Files</strong></td><td>Amplify Storage (S3)</td><td>Keeps decks, recordings, and transcripts under <code>teams/{teamId}/users/{userId}/</code>.</td></tr>
+          <tr><td><strong>Team setup</strong></td><td>Lambda (Cognito post-confirmation trigger)</td><td>Makes a team for a new user, or adds the user to the team of the invite.</td></tr>
+          <tr><td><strong>Invites</strong></td><td>Lambda, Amazon SES</td><td>Makes an invite with a one-time token. Sends the invite link by email.</td></tr>
+          <tr><td><strong>Rehearsal plan</strong></td><td>Lambda, Claude Sonnet 5.5</td><td>Reads the brief and the deck. Makes the persona, the hard questions, and a short deck summary.</td></tr>
+          <tr><td><strong>Session Broker</strong></td><td>Lambda</td><td>Checks the user and the rehearsal. Signs a short-lived WebSocket URL for AgentCore Runtime.</td></tr>
+          <tr><td><strong>Persona agent</strong></td><td>AgentCore Runtime</td><td>Runs Pipecat with Nova 2.5 Sonic. Each session runs in its own microVM.</td></tr>
+          <tr><td><strong>Live voice model</strong></td><td>Amazon Bedrock, Nova 2.5 Sonic</td><td>Hears the user and speaks for the persona.</td></tr>
+          <tr><td><strong>Agent memory</strong></td><td>AgentCore Memory</td><td>Keeps the weak points of each user across rehearsals.</td></tr>
+          <tr><td><strong>Feedback workflow</strong></td><td>Step Functions, Lambda, Transcribe (batch), Claude Sonnet 5.5</td><td>Gets word timestamps, calculates delivery metrics, and writes the readiness score and fixes.</td></tr>
+          <tr><td><strong>Monitor</strong></td><td>AgentCore Observability, CloudWatch</td><td>Records latency, errors, and model cost.</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout">
+        <span class="tag">NOTE</span>
+        <p>The MVP does not use AgentCore Gateway, AgentCore Identity, or Bedrock Knowledge Bases. The agent reads the rehearsal plan with its own IAM role. The deck summary goes directly in the prompt. Add these services when the integrations and the content library start.</p>
+      </div>
+    </section>
+
+    <section id="signup">
+      <h2>Flow: sign up and make a team</h2>
+      <p>A person who signs up without an invite becomes the owner of a new team.</p>
+      <figure class="fig">
+        <div class="chart"><pre class="mermaid">
+flowchart TD
+  A(["Person opens GRWU"]) --> B{"Sign up with?"}
+  B -- "Email" --> C["Type email and password"]
+  C --> D["Cognito sends a verification code"]
+  D --> E["Person types the code"]
+  B -- "Google" --> F["Google signs in the person"]
+  E --> G["Cognito post-confirmation Lambda starts"]
+  F --> G
+  G --> H{"Is there a valid invite&lt;br&gt;for this email?"}
+  H -- Yes --> I["Add user to the team of the invite&lt;br&gt;role = member"]
+  H -- No --> J["Make a new Team&lt;br&gt;role = owner"]
+  J --> K["Ask for the team name"]
+  I --> L(["Show home page"])
+  K --> L
+</pre></div>
+        <figcaption><b>FIG 2</b>Sign-up. The same Lambda function handles a new owner and an invited member.</figcaption>
+      </figure>
+    </section>
+
+    <section id="invite">
+      <h2>Flow: invite the team</h2>
+      <figure class="fig">
+        <div class="chart"><pre class="mermaid">
+flowchart TD
+  A(["Owner opens Team page"]) --> B["Owner types one or more emails"]
+  B --> C["inviteMembers Lambda checks: is the caller the owner?"]
+  C --> D{"Is the caller the owner?"}
+  D -- No --> D1(["Show error: only the owner can invite"])
+  D -- Yes --> E["Make Invite record&lt;br&gt;token, email, teamId, expires in 7 days"]
+  E --> F["SES sends email with link&lt;br&gt;/join?token=..."]
+  F --> G["Colleague opens the link"]
+  G --> H{"Is the token valid&lt;br&gt;and not expired?"}
+  H -- No --> H1(["Show: ask the owner for a new invite"])
+  H -- Yes --> I{"Does the colleague have an account?"}
+  I -- No --> J["Sign up with the invited email"] --> K
+  I -- Yes --> K["acceptInvite Lambda adds Membership&lt;br&gt;marks Invite as used"]
+  K --> L(["Colleague sees the team home page"])
+</pre></div>
+        <figcaption><b>FIG 3</b>Invite and join. A token works one time only. The sign-up email must agree with the invited email.</figcaption>
+      </figure>
+      <div class="callout warn">
+        <span class="tag">CAUTION</span>
+        <p>Keep only a hash of the invite token in DynamoDB. Send the plain token only in the email. If you do not do this, a person with read access to the table can join any team.</p>
+      </div>
+      <div class="callout">
+        <span class="tag">NOTE</span>
+        <p>In the MVP, one user is in one team only. If an invited email already has a team, show a message. Support more than one team later.</p>
+      </div>
+    </section>
+
+    <section id="brief">
+      <h2>Flow: create a rehearsal</h2>
+      <figure class="fig">
+        <div class="chart"><pre class="mermaid">
+flowchart TD
+  A(["User selects New rehearsal"]) --> B["Select type&lt;br&gt;presentation, customer call, or client dry run"]
+  B --> C["Type the audience role and main concern&lt;br&gt;for example: client CFO, worried about cost"]
+  C --> D["Type the goal and up to 5 key messages"]
+  D --> E["Upload deck or notes&lt;br&gt;PDF or PPTX, max 20 MB, optional"]
+  E --> F["Set difficulty 1 to 5 and time slot"]
+  F --> G["makePlan Lambda extracts deck text"]
+  G --> H["Claude Sonnet 5.5 makes the plan&lt;br&gt;persona prompt, 5 hard questions, deck summary"]
+  H --> I["Save plan in the Rehearsal record"]
+  I --> J(["Show plan and Start button"])
+</pre></div>
+        <figcaption><b>FIG 4</b>Rehearsal setup. Claude does the reasoning before the session. The live session then uses the plan.</figcaption>
+      </figure>
+    </section>
+
+    <section id="live">
+      <h2>Flow: live rehearsal</h2>
+      <p>The browser cannot put AWS credentials in a WebSocket header. Thus, the Session Broker signs a URL for the browser. The URL is valid for 5 minutes.</p>
+      <figure class="fig">
+        <div class="chart"><pre class="mermaid">
+flowchart TD
+  A(["User selects Start"]) --> B["Session Broker checks JWT&lt;br&gt;and that the user owns the rehearsal"]
+  B --> C["Make Session record&lt;br&gt;status = LIVE"]
+  C --> D["Sign WebSocket URL with SigV4&lt;br&gt;runtime session ID = Session ID"]
+  D --> E["Browser opens WebSocket to AgentCore Runtime"]
+  E --> F["Agent reads plan from DynamoDB&lt;br&gt;and weak points from AgentCore Memory"]
+  F --> G["Agent opens Nova 2.5 Sonic stream&lt;br&gt;system prompt = persona and plan"]
+  G --> H["User speaks&lt;br&gt;browser sends audio and slide changes"]
+  H --> I{"Does the persona need&lt;br&gt;a hard follow-up question?"}
+  I -- Yes --> J["Sonic calls ask_claude tool&lt;br&gt;and continues to speak"] --> K
+  I -- No --> K["Sonic streams persona audio to browser"]
+  K --> L{"Is the Sonic stream&lt;br&gt;older than 6 minutes?"}
+  L -- Yes --> M["Open new Sonic stream&lt;br&gt;send conversation history"] --> N
+  L -- No --> N{"Did the user select End,&lt;br&gt;or is the time slot over?"}
+  N -- No --> H
+  N -- Yes --> O["Write recording and transcript to S3"]
+  O --> P(["Session status = ANALYZING"])
+</pre></div>
+        <figcaption><b>FIG 5</b>Live rehearsal. The user can interrupt the persona at any time.</figcaption>
+      </figure>
+      <div class="callout warn">
+        <span class="tag">CAUTION</span>
+        <p>A Nova 2.5 Sonic connection stops after 8 minutes. Open a new connection at 6 minutes and send the conversation history. If you do not do this, a long rehearsal stops without warning.</p>
+      </div>
+      <h3>Session limits for the MVP</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Limit</th><th>Value</th><th>Reason</th></tr></thead>
+        <tbody>
+          <tr><td>Maximum session length</td><td class="num">30 min</td><td>Controls model cost.</td></tr>
+          <tr><td>Sessions for each user each day</td><td class="num">10</td><td>Controls model cost. The Session Broker checks this limit.</td></tr>
+          <tr><td>Idle time before the session stops</td><td class="num">2 min</td><td>Stops sessions that users forget to end.</td></tr>
+          <tr><td>Reply latency target, p90</td><td class="num">&lt; 1200 ms</td><td>The conversation must feel natural.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="feedback">
+      <h2>Flow: feedback</h2>
+      <p>The feedback answers one question: "Am I ready for this event?" The user sees it approximately one minute after the session.</p>
+      <figure class="fig">
+        <div class="chart"><pre class="mermaid">
+flowchart TD
+  A(["Recording arrives in S3"]) --> B["EventBridge starts Step Functions"]
+  B --> C["Transcribe batch job&lt;br&gt;word timestamps"]
+  C --> D["Lambda: delivery metrics&lt;br&gt;pace, pauses, filler words, time used"]
+  D --> E["Claude Sonnet 5.5: feedback&lt;br&gt;message coverage, answers to hard questions"]
+  E --> F["Calculate readiness score 0 to 100"]
+  F --> G["Select 3 fixes&lt;br&gt;write a better answer for the weakest question"]
+  G --> H["Write Feedback to DynamoDB&lt;br&gt;Session status = DONE"]
+  H --> I["Write weak points to AgentCore Memory"]
+  I --> J(["AppSync subscription shows feedback"])
+  C -. "Error" .-> X["Retry 2 times&lt;br&gt;then status = FAILED"]
+  E -. "Error" .-> X
+</pre></div>
+        <figcaption><b>FIG 6</b>Feedback workflow. The steps run in sequence. This is simpler to build and to debug.</figcaption>
+      </figure>
+      <h3>Feedback content</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Item</th><th>Source</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Readiness score</strong> (0 to 100)</td><td>Weighted total of the items below.</td></tr>
+          <tr><td><strong>Message coverage</strong></td><td>Claude: key messages that the user said clearly.</td></tr>
+          <tr><td><strong>Answers</strong></td><td>Claude: quality of each answer to a hard question.</td></tr>
+          <tr><td><strong>Delivery</strong></td><td>Lambda: words per minute, filler words per minute, long pauses.</td></tr>
+          <tr><td><strong>Timing</strong></td><td>Lambda: time used against the time slot.</td></tr>
+          <tr><td><strong>Three fixes</strong></td><td>Claude: the three changes with the largest effect.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="data">
+      <h2>Data model</h2>
+      <p>Define these models in <code>amplify/data/resource.ts</code>. Each model is a DynamoDB table.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Model</th><th>Key fields</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Team</strong></td><td>id, name, ownerId, createdAt</td></tr>
+          <tr><td><strong>Membership</strong></td><td>teamId, userId, email, displayName, role (OWNER or MEMBER), joinedAt</td></tr>
+          <tr><td><strong>Invite</strong></td><td>id, teamId, email, tokenHash, status (PENDING, USED, REVOKED), expiresAt</td></tr>
+          <tr><td><strong>Rehearsal</strong></td><td>id, teamId, userId, type, audienceRole, concern, goal, keyMessages, difficulty, timeSlotMin, deckKey, plan</td></tr>
+          <tr><td><strong>Session</strong></td><td>id, rehearsalId, teamId, userId, status (LIVE, ANALYZING, DONE, FAILED), startedAt, durationSec, recordingKey, transcriptKey</td></tr>
+          <tr><td><strong>Feedback</strong></td><td>sessionId, teamId, userId, readiness, coverage, answers, delivery, timing, fixes, sharedWithOwner</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="access">
+      <h2>Access rules</h2>
+      <p>Each team is separate. Each layer checks the team ID and the user ID from the signed JWT. No layer trusts a team ID from the browser.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Data</th><th>Member</th><th>Owner</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Own rehearsals, sessions, feedback</strong></td><td>Read and write</td><td>Read and write</td></tr>
+          <tr><td><strong>Feedback of other members</strong></td><td>No access</td><td>Read only if <code>sharedWithOwner</code> is true</td></tr>
+          <tr><td><strong>Session list of other members</strong></td><td>No access</td><td>Count and date only</td></tr>
+          <tr><td><strong>Team and member list</strong></td><td>Read</td><td>Read and write</td></tr>
+          <tr><td><strong>Invites</strong></td><td>No access</td><td>Make and revoke</td></tr>
+        </tbody>
+      </table></div>
+      <h3>How to apply the rules</h3>
+      <ol class="steps">
+        <li><span>Use the Amplify <code>owner</code> rule for Rehearsal, Session, and Feedback.</span></li>
+        <li><span>Make a Cognito group <code>team-{teamId}</code> for each team. Use it for Team and Membership read access.</span></li>
+        <li><span>Do owner-only actions in Lambda custom mutations. Each Lambda checks the role in Membership.</span></li>
+        <li><span>Give the owner shared results through a custom query <code>teamResults</code>. It returns only shared feedback.</span></li>
+        <li><span>Limit S3 access to <code>teams/{teamId}/users/{userId}/*</code> for each user.</span></li>
+      </ol>
+      <div class="callout">
+        <span class="tag">NOTE</span>
+        <p>Make two test teams before the pilot. Sign in as a member of team A. Try to read each record and file of team B. Make sure that each request fails.</p>
+      </div>
+    </section>
+
+    <section id="security">
+      <h2>Security basics</h2>
+      <ul>
+        <li>Encrypt S3 and DynamoDB with AWS managed keys.</li>
+        <li>Delete recordings after 30 days with an S3 lifecycle rule. Keep transcripts and feedback.</li>
+        <li>Give a "Delete my data" button. It deletes the S3 files, records, and AgentCore Memory of the user.</li>
+        <li>Give each Lambda function and the agent runtime its own IAM role with minimum permissions.</li>
+        <li>Use Cognito advanced security for sign-up abuse. Set a rate limit on invites: 50 for each team each day.</li>
+        <li>Show a recording notice before the first session.</li>
+        <li>Use only the US cross-Region inference profile for Claude.</li>
+      </ul>
+    </section>
+
+    <section id="deploy">
+      <h2>Build and deploy</h2>
+      <p>One repository deploys all parts. Amplify Gen 2 deploys the app backend. A custom CDK stack in <code>amplify/backend.ts</code> deploys AgentCore and the feedback workflow.</p>
+      <figure class="fig">
+        <div class="chart"><pre class="mermaid">
+flowchart LR
+  A(["Push to Git branch"]) --> B["Amplify Hosting starts build"]
+  B --> C["Build agent container ARM64&lt;br&gt;push to Amazon ECR"]
+  C --> D["Deploy backend&lt;br&gt;Auth, Data, Storage, Functions&lt;br&gt;AgentCore stack, Step Functions"]
+  D --> E["Build and deploy React app"]
+  E --> F{"Which branch?"}
+  F -- "dev" --> G(["Dev environment"])
+  F -- "main" --> H(["Production"])
+</pre></div>
+        <figcaption><b>FIG 7</b>Build and deploy. Each branch gets a full, separate environment.</figcaption>
+      </figure>
+      <div class="tbl"><table>
+        <thead><tr><th>Path</th><th>Contents</th></tr></thead>
+        <tbody>
+          <tr><td><code>src/</code></td><td>React app: sign-up, team page, rehearsal setup, live session, feedback, team activity.</td></tr>
+          <tr><td><code>amplify/auth/</code></td><td>Cognito settings, Google sign-in, post-confirmation trigger.</td></tr>
+          <tr><td><code>amplify/data/</code></td><td>Data models, access rules, custom mutations and queries.</td></tr>
+          <tr><td><code>amplify/storage/</code></td><td>S3 paths and access rules.</td></tr>
+          <tr><td><code>amplify/functions/</code></td><td>teamSetup, inviteMembers, acceptInvite, makePlan, sessionBroker, deliveryMetrics.</td></tr>
+          <tr><td><code>amplify/custom/</code></td><td>CDK stack: AgentCore Runtime and Memory, Step Functions, EventBridge rule.</td></tr>
+          <tr><td><code>agent/</code></td><td>Python persona agent: Pipecat with Nova 2.5 Sonic, ask_claude tool, Dockerfile.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="order">
+      <h2>Build order</h2>
+      <p>Build the riskiest part first. The voice session is the riskiest part.</p>
+      <ol class="steps">
+        <li><span><strong>Voice spike.</strong> Deploy the Pipecat and Nova 2.5 Sonic agent to AgentCore Runtime. Test latency and the 6-minute stream change.</span></li>
+        <li><span><strong>Sign-up and teams.</strong> Add Cognito, the team setup Lambda, invites, and the team page.</span></li>
+        <li><span><strong>Rehearsal setup.</strong> Add deck upload and the Claude plan.</span></li>
+        <li><span><strong>Live session.</strong> Connect the Session Broker, the plan, and the agent.</span></li>
+        <li><span><strong>Feedback.</strong> Add the Step Functions workflow and the feedback page.</span></li>
+        <li><span><strong>Team activity.</strong> Add sharing and the owner view.</span></li>
+        <li><span><strong>Pilot.</strong> Do the access tests. Invite three to five teams.</span></li>
+      </ol>
+    </section>
+
+    <section id="later">
+      <h2>After the MVP</h2>
+      <p>The MVP design makes these additions possible without a rebuild. Refer to GRWU-ARC-001 for the full design.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Addition</th><th>Change to the MVP</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Enterprise SSO</strong></td><td>Add SAML and OIDC providers to the same Cognito user pool. The team becomes a tenant.</td></tr>
+          <tr><td><strong>Persona panels</strong></td><td>Add the cascaded pipeline to the same agent container.</td></tr>
+          <tr><td><strong>Integrations</strong></td><td>Add AgentCore Gateway and AgentCore Identity.</td></tr>
+          <tr><td><strong>Company content</strong></td><td>Add a Bedrock Knowledge Base with a team filter.</td></tr>
+          <tr><td><strong>Manager features</strong></td><td>Add assignments and comments to the data model.</td></tr>
+          <tr><td><strong>Payments</strong></td><td>Add a seat count to Team and a payment provider webhook.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="open">
+      <h2>Open items</h2>
+      <div class="tbl"><table>
+        <thead><tr><th>ID</th><th>Item</th><th>Recommendation</th></tr></thead>
+        <tbody>
+          <tr><td class="num">OI-01</td><td>Nova 2.5 Sonic quality for hard questions and long sessions.</td><td>Do the voice spike first. If it fails, use the cascaded pipeline from GRWU-ARC-001.</td></tr>
+          <tr><td class="num">OI-02</td><td>One user in more than one team.</td><td>Not in the MVP. Add a team selector later.</td></tr>
+          <tr><td class="num">OI-03</td><td>Owner leaves the company.</td><td>For the MVP, support staff move the owner role. Add "transfer ownership" later.</td></tr>
+          <tr><td class="num">OI-04</td><td>Readiness score weights.</td><td>Start with equal weights. Change them after human review of 50 pilot sessions.</td></tr>
+          <tr><td class="num">OI-05</td><td>Team size limit for the free pilot.</td><td>Set 25 members for each team.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <footer>GRWU-ARC-002 · Revision B · 2026-11-14 · Written in ASD-STE100 Simplified Technical English.</footer>
+  </main>
+</div>
+
+<script>
+  /* Draws the flowcharts. Some viewers render Mermaid natively; when the charts are still
+     plain text after load, load Mermaid and render them here. */
+  (function () {
+    function pending() {
+      return Array.prototype.filter.call(document.querySelectorAll("pre.mermaid"), function (el) {
+        return !el.querySelector("svg") && !el.getAttribute("data-processed");
+      });
+    }
+    function render() {
+      var list = pending();
+      if (!list.length) return;
+      var dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      function run() {
+        window.mermaid.initialize({ startOnLoad: false, theme: dark ? "dark" : "neutral", securityLevel: "strict", flowchart: { htmlLabels: true } });
+        window.mermaid.run({ nodes: pending() });
+      }
+      if (window.mermaid) return run();
+      var s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js";
+      s.onload = run;
+      document.head.appendChild(s);
+    }
+    if (document.readyState === "complete") setTimeout(render, 600);
+    else window.addEventListener("load", function () { setTimeout(render, 600); });
+  })();
+</script>

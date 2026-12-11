@@ -1,0 +1,14 @@
+[project]
+name = "grwu-agent"
+version = "0.1.0"
+description = "GRWU voice rehearsal agent for Amazon Bedrock AgentCore Runtime"
+requires-python = ">=3.13"
+dependencies = [
+  "bedrock-agentcore",
+  "strands-agents[bidi]",
+  "anthropic[bedrock]",
+  "boto3",
+]
+
+[dependency-groups]
+dev = ["websockets"]

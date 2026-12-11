@@ -1,0 +1,64 @@
+@AGENTS.md
+
+# GRWU
+
+GRWU ("Get Ready With Us", said "grew") is a voice AI rehearsal product for teams. People rehearse presentations, customer calls and client dry runs with a live AI audience, then get a readiness score.
+
+- Stack: Next.js 16 (App Router, `src/`) on **AWS Amplify Gen 3** (`amplify.jsonc`, `aws amplifygen3`). Voice agent on Amazon Bedrock AgentCore. One Region: us-east-1.
+- `docs/architecture/*.html` describe the first (Amplify Gen 2) design. The product scope still holds; the build is now Gen 3 (README "Architecture").
+- Deploy guide: `docs/DEPLOY.md`. Do not run `deploy -e production`, delete anything, or change IAM without the user's go-ahead.
+
+## Amplify Gen 3
+
+- Local: `aws amplifygen3 local run` (Docker) starts Postgres, sign-in and the Data API, applies `migrations/`, then `next dev` on :3000. It sets `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY`; `next.config.ts` inlines both for browser code.
+- Schema: new files in `migrations/` only (`aws amplifygen3 local migration create --description "..."`). Never edit an applied migration. Every table: grants, `enable row level security`, policies with `(select auth.uid())`.
+- Access model: `rehearsals`, `sessions`, `feedback` are read by the browser through the Data API (RLS: own rows; only `feedback.shared_with_owner` is writable). `teams`, `memberships`, `invites` have no browser grants: only server routes change them.
+- Auth: Gen 3 email + password (`backend.auth` in `amplify.jsonc`), email verification off. Browser client `src/lib/backend.ts` uses `sessionStore: 'cookie'` so server code reads the user with `createServerAuth` (`src/lib/server/auth.ts`). A new user's personal team is made on first use (`ensureMembership`), not by a trigger.
+- Route protection: `src/proxy.ts` (cookie presence only). Every API route calls `requireUser()`. Add new public routes to `PUBLIC_PATHS`.
+
+## App structure
+
+- API routes: `src/app/api/**/route.ts`, wrapped in `handle()` (`src/lib/server/http.ts`): JSON out, `ApiError` becomes `{ error: { code, message } }`. Browser calls them with `api()` from `src/lib/data.ts`.
+- Server code (`src/lib/server/`, `import "server-only"`): `db.ts` (service_role Data API client, bypasses RLS: check the caller first), `team.ts`, `rehearsals.ts` (deck upload URL, create, make plan), `sessions.ts` (start session, finish and score), `s3.ts`, `agent.ts` (SigV4-presigned AgentCore WebSocket URL), `claude.ts`.
+- A request is cut off at 60 seconds, but the work goes on. Plan and feedback routes save their result; the browser polls `plan_status` / session status.
+- Claude: `@anthropic-ai/bedrock-sdk` `AnthropicBedrockMantle`, model `anthropic.claude-sonnet-5-5` (falls back to `anthropic.claude-sonnet-5`), IAM `bedrock-mantle:CreateInference`, structured output with `output_config.format`.
+- Voice agent: `ai-backend/` (Python, `uv`), Strands `BidiAgent` + Amazon Nova 2.5 Sonic on AgentCore Runtime. CDK in `infra/agent` (bucket + runtime). It reads `briefs/{sessionId}.json` and writes `transcripts/{sessionId}.json` in S3; it never touches Postgres. WebSocket protocol: top of `ai-backend/main.py`. Browser audio: `src/lib/audio.ts`.
+- Storage keys: `decks/{userId}/*` (presigned PUT from the browser), `briefs/*` (app → agent), `transcripts/*` (agent → app).
+- IAM: environments run in `full` role-permissions mode with the least-privilege role from `infra/amplify-role.sh`.
+- Signed-in pages use `src/components/app/AppShell.tsx` and `app.module.css`.
+
+## Branding
+
+The brand lives in `branding/`. Read `branding/BRAND.md` before any UI work.
+
+- `branding/tokens.css` is the only place brand values are defined. It is imported once in `src/app/layout.tsx`. Use the `--grwu-*` variables. Never hard-code a brand hex value in components or CSS.
+- For tints and transparency, derive from tokens: `color-mix(in srgb, var(--grwu-white) 80%, transparent)`.
+- Fonts: Geist (UI and display) and Geist Mono (scores, times, durations, eyebrow labels), loaded with `next/font/google` in the root layout. Use `var(--grwu-font-sans)` and `var(--grwu-font-mono)`.
+- Color proportion: about 60% Ink or White, 30% Sky Blue, 10% Hot Pink. Hot Pink is an accent only (live dots, one emphasized word, "needs work" states).
+- Contrast: body text is White on Ink, or Ink on White or Mist. Sky Blue and Hot Pink are for large text, icons and fills only.
+- Shapes: pill buttons and nav, 18px card radius (`--grwu-radius-md`), 10px inner panels (`--grwu-radius-sm`).
+- Glass surfaces are liquid glass: put `<LiquidGlass />` (`src/components/brand/LiquidGlass.tsx`) as the first child, and give the parent `position: relative; z-index: 0;` and a border-radius. Do not hand-roll `backdrop-filter` glass. Chromium gets edge refraction; Safari and Firefox fall back to blur automatically. Never put `isolation`, `filter`, `opacity < 1` or `mix-blend-mode` on an ancestor of a glass surface: it breaks the backdrop.
+- Headlines: Geist 300 with one word in 500 for emphasis.
+- Voice: a calm coach, never a judge. Short sentences. Name real moments ("board review", "renewal call").
+- The logo mark is `src/components/brand/Logo.tsx`. Reuse it; do not redraw it.
+- `branding/hero.html` is the reference design for the landing hero.
+
+## Icons
+
+Use Phosphor Icons only: `@phosphor-icons/react` (https://phosphoricons.com). Do not add another icon library or hand-draw SVG icons.
+
+- In Server Components import from `@phosphor-icons/react/ssr`. In Client Components (`"use client"`) import from `@phosphor-icons/react`.
+- Default weight is `regular`. Use `fill` for small solid glyphs inside buttons (for example `Play`). Use `bold` only when an icon sits next to bold text.
+- Sizes: 16 in buttons and inline UI, 20 in nav and list rows, 24+ for empty states.
+- Icons inherit `currentColor`. Set color through CSS tokens, not the `color` prop with a hex value.
+- Decorative icons get `aria-hidden="true"`. Icon-only buttons need an `aria-label`.
+
+## Styling
+
+- CSS Modules per component (`*.module.css`) plus `src/app/globals.css` for base styles. No Tailwind.
+- Mobile first: every page must work at 375px wide with no horizontal scroll.
+- Respect `prefers-reduced-motion`.
+
+## Docs
+
+Architecture and design documents in `docs/` are written in ASD-STE100 Simplified Technical English.

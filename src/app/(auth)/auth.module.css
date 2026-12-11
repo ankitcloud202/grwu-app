@@ -1,0 +1,107 @@
+/* Auth split layout. Left: white form column. Right: animated brand panel. */
+
+/* The page is exactly one screen tall. If a form is taller than the screen, only the form column scrolls. */
+.shell {
+  height: 100svh;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  background: var(--grwu-white);
+  color: var(--grwu-ink);
+}
+
+.formSide {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  position: relative; /* keeps screen-reader-only text inside the scroll area */
+  padding-block: max(20px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-bottom, 0px));
+  padding-inline: max(20px, env(safe-area-inset-left, 0px)) 20px;
+}
+@media (min-width: 900px) {
+  .formSide { padding-inline: 48px; }
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  font-size: 1.15rem;
+  letter-spacing: 0.02em;
+}
+.help {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--grwu-text-sm);
+  font-weight: 500;
+  color: var(--grwu-slate);
+  padding: 8px 12px;
+  border-radius: var(--grwu-radius-pill);
+  transition: background-color 0.2s, color 0.2s;
+}
+.help:hover {
+  background: var(--grwu-mist);
+  color: var(--grwu-ink);
+}
+
+.main {
+  align-self: center;
+  justify-self: center;
+  width: min(420px, 100%);
+  padding-block: clamp(16px, 4svh, 40px);
+}
+
+.foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: var(--grwu-text-xs);
+  color: var(--grwu-slate);
+}
+.footLinks {
+  display: flex;
+  gap: 16px;
+}
+.footLinks a:hover { color: var(--grwu-ink); }
+
+/* Right panel: inset card that holds the motion piece */
+.visualSide {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin: 12px;
+  border-radius: var(--grwu-radius-md);
+  background: var(--grwu-ink);
+  color: var(--grwu-white);
+  min-height: 0;
+}
+.visualTop {
+  position: absolute;
+  top: 24px;
+  left: 28px;
+  right: 28px;
+  display: flex;
+  justify-content: flex-start;
+  z-index: 2;
+}
+
+@media (max-width: 900px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .visualSide { display: none; }
+}
+
+/* Short screens (laptop browser windows): tighter spacing so the sign-in form fits without scrolling. */
+@media (max-height: 760px) {
+  .foot { display: none; }
+  .formSide { grid-template-rows: auto 1fr; }
+}

@@ -1,0 +1,776 @@
+<title>GRWU Architecture</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  /* Layout: one reading column with a sticky contents rail on wide screens. Same system as HAN-ARC-001, cobalt accent for this product. */
+  :root {
+    --bg: #F2F4F8;
+    --surface: #FFFFFF;
+    --ink: #15203A;
+    --muted: #55607A;
+    --line: #D8DDE9;
+    --accent: #2350C8;
+    --accent-soft: #DEE6FA;
+    --sun: #E39A12;
+    --sun-soft: #FDF0D6;
+    --red: #B4233A;
+    --red-soft: #FBE3E7;
+    --font-display: "Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif;
+    --font-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #10162A; --surface: #19213A; --ink: #E8ECF7; --muted: #A3ACC6; --line: #2E3858;
+      --accent: #7FA2FF; --accent-soft: #1E2C55; --sun: #FFC04D; --sun-soft: #3A3020;
+      --red: #FF8A9C; --red-soft: #3D1E28; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #10162A; --surface: #19213A; --ink: #E8ECF7; --muted: #A3ACC6; --line: #2E3858;
+    --accent: #7FA2FF; --accent-soft: #1E2C55; --sun: #FFC04D; --sun-soft: #3A3020;
+    --red: #FF8A9C; --red-soft: #3D1E28; color-scheme: dark;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.6;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .shell {
+    max-width: 72rem; margin: 0 auto; padding-block: 2.5rem 4rem;
+    display: grid; grid-template-columns: 14rem minmax(0, 1fr); gap: 3rem;
+  }
+  nav.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 1.5rem); align-self: start; font-size: 0.9rem; }
+  nav.toc p { font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 0.5rem; }
+  nav.toc ol { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.15rem; counter-reset: t; }
+  nav.toc li { counter-increment: t; }
+  nav.toc a { color: var(--muted); text-decoration: none; display: block; padding: 0.15rem 0; }
+  nav.toc a::before { content: counter(t) ". "; font-family: var(--font-mono); font-size: 0.8rem; }
+  nav.toc a:hover, nav.toc a:focus-visible { color: var(--accent); }
+  main { min-width: 0; max-width: 50rem; counter-reset: sec; }
+  h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; margin: 0; text-wrap: balance; }
+  h1 { font-size: clamp(2.2rem, 6.5vw, 3.6rem); font-weight: 800; letter-spacing: -0.02em; }
+  h2 { font-size: 1.55rem; font-weight: 700; margin-bottom: 0.9rem; counter-increment: sec; }
+  h2::before { content: counter(sec) "  "; color: var(--accent); font-weight: 800; }
+  h3 { font-size: 1.12rem; font-weight: 700; margin: 1.5rem 0 0.5rem; }
+  section { margin-top: 3rem; scroll-margin-top: 1.5rem; }
+  p { margin: 0 0 0.75rem; max-width: 42rem; }
+  ul, ol { margin: 0 0 0.75rem; padding-left: 1.3rem; max-width: 42rem; }
+  li { margin-bottom: 0.3rem; }
+  a { color: var(--accent); }
+  code { font-family: var(--font-mono); font-size: 0.86em; background: var(--accent-soft); padding: 0.05rem 0.35rem; border-radius: 0.3rem; }
+  .eyebrow { font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 0.6rem; }
+  .tagline { font-family: var(--font-display); font-size: clamp(1.15rem, 3vw, 1.45rem); font-weight: 500; color: var(--accent); margin: 0.4rem 0 0; max-width: 40rem; }
+  .lede { font-size: 1.25rem; max-width: 40rem; margin: 0.9rem 0 1.5rem; }
+  .control { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); margin: 0; border: 1px solid var(--line); border-radius: 0.6rem; background: var(--surface); overflow: hidden; }
+  .control div { padding: 0.65rem 0.9rem; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-bottom: -1px; }
+  .control dt { font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .control dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .tbl { overflow-x: auto; margin: 0.5rem 0 1rem; border: 1px solid var(--line); border-radius: 0.6rem; background: var(--surface); }
+  table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+  th, td { text-align: left; vertical-align: top; padding: 0.6rem 0.8rem; border-bottom: 1px solid var(--line); }
+  tr:last-child td { border-bottom: 0; }
+  th { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); font-weight: 600; background: var(--bg); }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; font-family: var(--font-mono); font-size: 0.88rem; }
+  td strong { white-space: nowrap; }
+  .fig { margin: 1rem 0 1.4rem; background: var(--surface); border: 1px solid var(--line); border-radius: 0.75rem; overflow: hidden; }
+  .fig .chart { overflow-x: auto; padding: 1rem; }
+  .fig pre.mermaid { margin: 0; background: transparent; text-align: center; min-width: 32rem; }
+  .fig figcaption { font-size: 0.88rem; color: var(--muted); padding: 0.6rem 1rem; border-top: 1px solid var(--line); }
+  .fig figcaption b { font-family: var(--font-mono); font-size: 0.78rem; color: var(--accent); letter-spacing: 0.05em; margin-right: 0.4rem; }
+  .callout { border-left: 4px solid var(--sun); background: var(--sun-soft); padding: 0.7rem 1rem; border-radius: 0 0.5rem 0.5rem 0; margin: 1rem 0; max-width: 42rem; }
+  .callout.warn { border-color: var(--red); background: var(--red-soft); }
+  .callout .tag { font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.1em; display: block; margin-bottom: 0.2rem; }
+  .callout p:last-child, .callout ul:last-child { margin-bottom: 0; }
+  ol.steps { list-style: none; counter-reset: s; padding: 0; }
+  ol.steps > li { counter-increment: s; display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 0.5rem; margin-bottom: 0.45rem; }
+  ol.steps > li::before { content: counter(s); font-family: var(--font-mono); font-weight: 600; color: var(--accent); font-size: 0.9rem; padding-top: 0.12rem; }
+  .ste { display: flex; flex-wrap: wrap; gap: 0.4rem; list-style: none; padding: 0; margin: 0.5rem 0 0; }
+  .ste li { font-family: var(--font-mono); font-size: 0.75rem; background: var(--accent-soft); border-radius: 999px; padding: 0.2rem 0.7rem; margin: 0; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line); font-size: 0.88rem; color: var(--muted); }
+  @media (max-width: 900px) {
+    .shell { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; padding-block: 1.75rem 3rem; }
+    nav.toc { position: static; border: 1px solid var(--line); border-radius: 0.6rem; padding: 0.8rem 1rem; background: var(--surface); }
+    nav.toc ol { grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); }
+  }
+</style>
+
+<div class="shell">
+  <nav class="toc" aria-label="Contents">
+    <p>Contents</p>
+    <ol>
+      <li><a href="#scope">Purpose and scope</a></li>
+      <li><a href="#product">Product summary</a></li>
+      <li><a href="#reqs">Requirements</a></li>
+      <li><a href="#overview">Architecture overview</a></li>
+      <li><a href="#components">Components</a></li>
+      <li><a href="#tenancy">Tenant isolation</a></li>
+      <li><a href="#signin">Onboarding and sign-in</a></li>
+      <li><a href="#brief">Create a rehearsal</a></li>
+      <li><a href="#live">Live rehearsal</a></li>
+      <li><a href="#analysis">Feedback and readiness</a></li>
+      <li><a href="#manager">Manager workflow</a></li>
+      <li><a href="#integrations">Integrations</a></li>
+      <li><a href="#global">Region</a></li>
+      <li><a href="#security">Security and compliance</a></li>
+      <li><a href="#quality">Quality and observability</a></li>
+      <li><a href="#deploy">Build and deploy</a></li>
+      <li><a href="#phases">Roadmap</a></li>
+      <li><a href="#open">Open items</a></li>
+      <li><a href="#glossary">Glossary</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <header>
+      <p class="eyebrow">Solution architecture · AWS, Amazon Bedrock AgentCore, AWS Amplify</p>
+      <h1>GRWU</h1>
+      <p class="tagline">Rehearse the room before you walk into it.</p>
+      <p class="lede">This document gives the architecture for GRWU, an enterprise voice AI product. Employees use it to rehearse presentations, customer calls, and client dry runs before the real event.</p>
+      <dl class="control">
+        <div><dt>Document</dt><dd>GRWU-ARC-001</dd></div>
+        <div><dt>Revision</dt><dd>C (draft)</dd></div>
+        <div><dt>Date</dt><dd>2026-11-13</dd></div>
+        <div><dt>Market</dt><dd>Global, B2B</dd></div>
+        <div><dt>Language</dt><dd>ASD-STE100</dd></div>
+      </dl>
+    </header>
+
+    <section id="scope">
+      <h2>Purpose and scope</h2>
+      <p>This document tells you:</p>
+      <ul>
+        <li>Which AWS services to use and why.</li>
+        <li>How data moves through the system, with flowcharts.</li>
+        <li>How the system keeps the data of each customer company separate.</li>
+        <li>Where the system runs and how it serves users in all world regions.</li>
+      </ul>
+      <p>This document does not give UI designs, prompts, pricing, or the scoring rubric. Other documents will give these items. GRWU means "Get Ready With Us". Say the name as one word: "grew".</p>
+      <div class="callout">
+        <span class="tag">NOTE</span>
+        <p>This document uses ASD-STE100 Simplified Technical English. AWS service names, product names, and protocol names are technical names. They stay as written by the vendor.</p>
+        <ul class="ste">
+          <li>Max 20 words per instruction</li>
+          <li>Max 25 words per description</li>
+          <li>Active voice</li>
+          <li>One instruction per sentence</li>
+          <li>One topic per paragraph</li>
+          <li>Same word for the same thing</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="product">
+      <h2>Product summary</h2>
+      <p>An employee has an important event soon. The event can be a presentation, a customer call, or a dry run with a client. The employee gives the system a brief and the real materials. The system then plays the audience by voice.</p>
+      <h3>Users and roles</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Role</th><th>What the role does</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Employee</strong></td><td>Makes a rehearsal, practices by voice, reads feedback, and shares results with a manager if they choose.</td></tr>
+          <tr><td><strong>Manager</strong></td><td>Assigns rehearsals to the team. Reads shared results. Adds comments. Sees the readiness of the team for upcoming events.</td></tr>
+          <tr><td><strong>Company admin</strong></td><td>Connects SSO. Sets data rules. Uploads company content, for example product facts and approved messages.</td></tr>
+          <tr><td><strong>Platform operator</strong></td><td>Our own staff. Adds new customer companies and monitors the system. Cannot read customer content.</td></tr>
+        </tbody>
+      </table></div>
+      <h3>Rehearsal types</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Type</th><th>Audience the AI plays</th><th>Main feedback</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Presentation</strong></td><td>Executives, a board, a conference audience. The panel asks questions at the end or during the talk.</td><td>Message coverage, timing per slide, structure, Q&amp;A answers.</td></tr>
+          <tr><td><strong>Customer call</strong></td><td>A buyer, a user, or a customer with a complaint. The persona raises objections.</td><td>Discovery questions, objection handling, talk-to-listen ratio, next steps.</td></tr>
+          <tr><td><strong>Client dry run</strong></td><td>The real client stakeholders, from the attendee list and their roles.</td><td>Readiness for each stakeholder concern, hard questions, clarity.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="reqs">
+      <h2>Requirements</h2>
+      <div class="tbl"><table>
+        <thead><tr><th>ID</th><th>Requirement</th><th>How the architecture satisfies it</th></tr></thead>
+        <tbody>
+          <tr><td class="num">R-01</td><td>The AI audience must reply by voice in less than approximately 1 second.</td><td>Amazon Nova 2 Sonic, a speech-to-speech model, runs the live conversation in AgentCore Runtime. A cascaded pipeline is the fallback. Refer to section 9.</td></tr>
+          <tr><td class="num">R-02</td><td>One session can have more than one persona.</td><td>The agent controls a panel of personas. Each persona has its own voice and goals. A panel session uses the cascaded pipeline. Refer to section 9.</td></tr>
+          <tr><td class="num">R-03</td><td>The AI must use the real deck, agenda, and attendee data.</td><td>A per-tenant knowledge base gives this content to the agent. Refer to section 8.</td></tr>
+          <tr><td class="num">R-04</td><td>The data of one company must never be visible to another company.</td><td>Tenant isolation at each layer. Refer to section 6.</td></tr>
+          <tr><td class="num">R-05</td><td>Each company must use its own SSO.</td><td>Amazon Cognito federates with the SAML or OIDC identity provider of each company.</td></tr>
+          <tr><td class="num">R-06</td><td>Customer data must stay in one known location.</td><td>All services and all customer data are in one AWS Region, us-east-1. Refer to section 13.</td></tr>
+          <tr><td class="num">R-07</td><td>Feedback must be fair to all accents.</td><td>The clarity score measures intelligibility only. It does not compare the user to one "standard" accent.</td></tr>
+          <tr><td class="num">R-08</td><td>Employees must control who sees their recordings.</td><td>Results are private by default. The employee selects "share" for each result. Company policy can change this default.</td></tr>
+          <tr><td class="num">R-09</td><td>The product must pass enterprise security reviews.</td><td>Audit logs, per-tenant encryption keys, data retention settings, and a SOC 2 control set. Refer to section 14.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="overview">
+      <h2>Architecture overview</h2>
+      <p>The system has two parts. Amplify gives the web app and the app backend. AgentCore gives the AI backend. All parts run in one AWS Region, us-east-1.</p>
+      <figure class="fig">
+        <div class="chart"><pre class="mermaid">
+flowchart LR
+  U(["Employee or manager&lt;br&gt;in web browser"])
+  IDP["Company identity provider&lt;br&gt;Okta, Entra ID, Google"]
+  HOST["Amplify Hosting&lt;br&gt;React app + CloudFront"]
+
+  subgraph CELL["AWS Region us-east-1"]
+    AUTH["Amplify Auth&lt;br&gt;Cognito + SAML or OIDC"]
+    DATA["Amplify Data&lt;br&gt;AppSync + DynamoDB"]
+    STOR["Amplify Storage&lt;br&gt;S3, per-tenant prefix"]
+    FN["Session Broker&lt;br&gt;Lambda"]
+    RT["AgentCore Runtime&lt;br&gt;Audience agent with Pipecat"]
+    MEM["AgentCore Memory"]
+    GW["AgentCore Gateway"]
+    ID["AgentCore Identity"]
+    KB["Bedrock Knowledge Bases&lt;br&gt;S3 Vectors"]
+    SF["Step Functions&lt;br&gt;Feedback workflow"]
+    AI["Nova 2 Sonic, Claude&lt;br&gt;fallback: Transcribe + Polly"]
+  end
+
+  EXT["Calendar and CRM&lt;br&gt;Microsoft 365, Google, Salesforce"]
+
+  U --> HOST
+  U --> AUTH
+  AUTH <--> IDP
+  U -- "GraphQL" --> DATA
+  U -- "Request session" --> FN
+  U == "Audio and slide events&lt;br&gt;over WebSocket" ==> RT
+  RT --> AI
+  RT --> MEM
+  RT --> GW
+  GW --> KB
+  GW --> DATA
+  GW --> ID
+  ID --> EXT
+  RT -- "Recording + transcript" --> STOR
+  STOR --> SF
+  SF --> AI
+  SF -- "Feedback + readiness" --> DATA
+</pre></div>
+        <figcaption><b>FIG 1</b>System overview. The thick line is the real-time path. All other lines are request or event paths.</figcaption>
+      </figure>
+    </section>
+
+    <section id="components">
+      <h2>Components</h2>
+      <div class="tbl"><table>
+        <thead><tr><th>Component</th><th>AWS service</th><th>Function</th><th>Phase</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Web app</strong></td><td>Amplify Hosting</td><td>Serves the React app from CloudFront edge locations in all world regions.</td><td>1</td></tr>
+          <tr><td><strong>Sign-in</strong></td><td>Amplify Auth (Amazon Cognito)</td><td>Federates with the SAML or OIDC provider of each company. Adds <code>tenantId</code> and role to the JWT.</td><td>1</td></tr>
+          <tr><td><strong>App data</strong></td><td>Amplify Data (AWS AppSync, DynamoDB)</td><td>Keeps tenants, users, rehearsals, sessions, feedback, comments, and assignments.</td><td>1</td></tr>
+          <tr><td><strong>Files</strong></td><td>Amplify Storage (Amazon S3)</td><td>Keeps decks, briefs, recordings, and transcripts under <code>tenants/{tenantId}/</code>.</td><td>1</td></tr>
+          <tr><td><strong>Session Broker</strong></td><td>Amplify Functions (AWS Lambda)</td><td>Checks the user, the tenant, and the seat licence. Signs a short-lived WebSocket URL for AgentCore Runtime.</td><td>1</td></tr>
+          <tr><td><strong>Audience agent</strong></td><td>AgentCore Runtime</td><td>Runs the Pipecat voice pipeline and the persona panel. Each session runs in its own isolated microVM.</td><td>1</td></tr>
+          <tr><td><strong>Live voice model</strong></td><td>Amazon Bedrock, Amazon Nova 2 Sonic</td><td>Default for the live session. Hears and speaks audio directly. Detects turns, handles interruptions, and adapts to the tone of the speaker.</td><td>1</td></tr>
+          <tr><td><strong>Live reasoning tool</strong></td><td>Amazon Bedrock, Claude Sonnet 5.5</td><td>Nova 2 Sonic calls Claude as an asynchronous tool for a hard follow-up question. Sonic continues to speak while Claude works.</td><td>1</td></tr>
+          <tr><td><strong>Fallback: speech to text</strong></td><td>Amazon Transcribe (streaming)</td><td>Used in the cascaded pipeline. Changes speech to text with word timestamps.</td><td>1</td></tr>
+          <tr><td><strong>Fallback: persona model</strong></td><td>Amazon Bedrock, Claude Haiku 5.5</td><td>Used in the cascaded pipeline. Speaks for each persona. A fast model keeps the reply time low.</td><td>1</td></tr>
+          <tr><td><strong>Word timestamps</strong></td><td>Amazon Transcribe (batch)</td><td>Transcribes the saved recording after the session. Gives the word timestamps for pace, pause, and filler metrics.</td><td>1</td></tr>
+          <tr><td><strong>Brief and feedback model</strong></td><td>Amazon Bedrock, Claude Sonnet 5.5</td><td>Makes the persona panel from the brief. Writes feedback and the readiness score.</td><td>1</td></tr>
+          <tr><td><strong>Fallback: text to speech</strong></td><td>Amazon Polly (generative voices)</td><td>Used in the cascaded pipeline. Gives each persona in a panel a different voice.</td><td>1</td></tr>
+          <tr><td><strong>Agent memory</strong></td><td>AgentCore Memory</td><td>Short-term: the current session. Long-term: the strengths and weak points of the user, in a namespace per tenant and user.</td><td>1</td></tr>
+          <tr><td><strong>Tools</strong></td><td>AgentCore Gateway</td><td>Gives MCP tools: get rehearsal brief, search content, get attendee data, save note.</td><td>1</td></tr>
+          <tr><td><strong>Credentials</strong></td><td>AgentCore Identity</td><td>Keeps OAuth tokens for Microsoft 365, Google, and Salesforce for each user. The agent code never sees the tokens.</td><td>1</td></tr>
+          <tr><td><strong>Content index</strong></td><td>Bedrock Knowledge Bases, S3 Vectors</td><td>Indexes decks and company content. A tenant filter on each query limits results to one tenant.</td><td>1</td></tr>
+          <tr><td><strong>Feedback workflow</strong></td><td>Step Functions, Lambda, EventBridge</td><td>Starts after each session. Calculates scores, message coverage, and readiness.</td><td>1</td></tr>
+          <tr><td><strong>Content safety</strong></td><td>Amazon Bedrock Guardrails</td><td>Blocks harmful output. Applies topic rules that each company admin sets.</td><td>1</td></tr>
+          <tr><td><strong>Monitor</strong></td><td>AgentCore Observability, CloudWatch, CloudTrail</td><td>Records traces, latency per stage, errors, cost per tenant, and audit events.</td><td>1</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="tenancy">
+      <h2>Tenant isolation</h2>
+      <p>Each customer company is a tenant. The model is "pool": all tenants share the infrastructure, but every layer checks the tenant ID.</p>
+      <figure class="fig">
+        <div class="chart"><pre class="mermaid">
+flowchart TD
+  A(["Request from user"]) --> B["Cognito JWT contains tenantId and role"]
+  B --> C{"Which layer?"}
+  C -- "App data" --> D["AppSync rule: allow only if record tenantGroup&lt;br&gt;is in the JWT groups"]
+  C -- "Files" --> E["IAM policy limits access to&lt;br&gt;s3://bucket/tenants/tenantId/*"]
+  C -- "Voice session" --> F["New microVM for each session&lt;br&gt;runtime session ID tagged with tenantId"]
+  C -- "Agent memory" --> G["Memory namespace&lt;br&gt;/tenant/tenantId/user/userId"]
+  C -- "Content search" --> H["Knowledge Base query with&lt;br&gt;metadata filter tenantId"]
+  C -- "Encryption" --> I["AWS KMS key for each tenant&lt;br&gt;enterprise plan"]
+  D --> Z(["Access to one tenant only"])
+  E --> Z
+  F --> Z
+  G --> Z
+  H --> Z
+  I --> Z
+</pre></div>
+        <figcaption><b>FIG 2</b>Tenant isolation. Each layer checks the tenant ID itself. No layer trusts a tenant ID from the browser.</figcaption>
+      </figure>
+      <div class="callout warn">
+        <span class="tag">WARNING</span>
+        <p>Always read the tenant ID from the signed JWT or the IAM session tag. Never read it from a request body or a URL parameter. If you do not obey this rule, a user can read data of another company.</p>
+      </div>
+      <h3>Procedure: test tenant isolation</h3>
+      <ol class="steps">
+        <li><span>Make two test tenants, A and B, in the dev environment.</span></li>
+        <li><span>Sign in as a user of tenant A.</span></li>
+        <li><span>Try to read each record type and file of tenant B by ID.</span></li>
+        <li><span>Make sure that each request fails with an authorization error.</span></li>
+        <li><span>Add these tests to the CI pipeline. Run them on each deployment.</span></li>
+      </ol>
+    </section>
+
+    <section id="signin">
+      <h2>Flow: company onboarding and sign-in</h2>
+      <figure class="fig">
+        <div class="chart"><pre class="mermaid">
+flowchart TD
+  subgraph ON["Onboarding: one time for each company"]
+    O1(["Sales closes a deal"]) --> O3["Operator makes tenant record and Cognito group"]
+    O3 --> O4["Company admin adds SAML or OIDC metadata"]
+    O4 --> O5["Add company email domains&lt;br&gt;as IdP identifiers in Cognito"]
+  end
+  subgraph SI["Sign-in: each time"]
+    S1(["User types work email"]) --> S3{"Does the email domain&lt;br&gt;agree with an IdP identifier?"}
+    S3 -- No --> S4(["Show: ask your admin"])
+    S3 -- Yes --> S6["Cognito sends user to company IdP"]
+    S6 --> S7["Company IdP signs in the user"]
+    S7 --> S8["Pre token generation Lambda&lt;br&gt;adds tenantId and role to JWT"]
+    S8 --> S9(["Show home page"])
+  end
+  O5 --> S1
+</pre></div>
+        <figcaption><b>FIG 3</b>Onboarding and sign-in. The user types only an email. Cognito finds the correct identity provider from the email domain.</figcaption>
+      </figure>
+      <div class="callout">
+        <span class="tag">NOTE</span>
+        <p>Amazon Cognito does not support SCIM user sync. For automatic user removal, add a SCIM endpoint with API Gateway and Lambda in Phase 2. Until then, sign-in through the company IdP blocks removed users.</p>
+      </div>
+    </section>
+
+    <section id="brief">
+      <h2>Flow: create a rehearsal</h2>
+      <p>The quality of the rehearsal depends on the brief. The system asks for the minimum data, then fills the gaps with questions.</p>
+      <figure class="fig">
+        <div class="chart"><pre class="mermaid">
+flowchart TD
+  A(["Employee selects New rehearsal"]) --> B["Select type&lt;br&gt;presentation, customer call, or client dry run"]
+  B --> C["Add event date and time slot"]
+  C --> D["Upload deck, agenda, or notes&lt;br&gt;optional"]
+  D --> E["Add attendees: name, role, main concern&lt;br&gt;or import from calendar"]
+  E --> F["Add key messages and the goal of the event"]
+  F --> G["Lambda extracts text and slides&lt;br&gt;Knowledge Base indexes them with tenantId"]
+  G --> H["Claude Sonnet 5.5 makes the persona panel&lt;br&gt;and a list of likely hard questions"]
+  H --> I{"Does the employee accept the panel?"}
+  I -- "No: edit" --> J["Change persona style or difficulty"] --> I
+  I -- Yes --> K["Save Rehearsal record in DynamoDB"]
+  K --> L(["Start session"])
+</pre></div>
+        <figcaption><b>FIG 4</b>Rehearsal setup. The employee can edit each persona before the session starts.</figcaption>
+      </figure>
+      <h3>Persona definition</h3>
+      <p>Each persona has these fields. Keep them in the Rehearsal record.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Field</th><th>Example</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Role</strong></td><td>Chief Financial Officer of the client</td></tr>
+          <tr><td><strong>Main concern</strong></td><td>Total cost over three years</td></tr>
+          <tr><td><strong>Style</strong></td><td>Direct, interrupts long answers</td></tr>
+          <tr><td><strong>Difficulty</strong></td><td>1 (friendly) to 5 (hostile)</td></tr>
+          <tr><td><strong>Voice</strong></td><td>One Polly voice ID, different from other personas</td></tr>
+          <tr><td><strong>Hard questions</strong></td><td>Three to five questions from the brief and the deck</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="live">
+      <h2>Flow: live rehearsal</h2>
+      <p>The employee speaks and shows the deck in the browser. The browser sends audio and slide-change events on one WebSocket. Thus, the agent knows which slide is on the screen.</p>
+      <p>The agent uses one of two voice pipelines:</p>
+      <ul>
+        <li><strong>Speech-to-speech (default).</strong> Amazon Nova 2 Sonic hears the audio and speaks the reply. It is one model, so it has fewer stages and more natural turn-taking.</li>
+        <li><strong>Cascaded (fallback).</strong> Amazon Transcribe, Claude Haiku 5.5, and Amazon Polly do the work in three stages. Use it where Nova 2 Sonic cannot do the task.</li>
+      </ul>
+      <p>Pipecat supports the two pipelines. Thus, one agent container selects the pipeline for each session.</p>
+      <h3>Select the voice pipeline</h3>
+      <figure class="fig">
+        <div class="chart"><pre class="mermaid">
+flowchart TD
+  A(["Session starts"]) --> C{"Does Nova 2 Sonic support&lt;br&gt;the rehearsal language?"}
+  C -- No --> CAS
+  C -- Yes --> D{"Does the panel have&lt;br&gt;more than one persona?"}
+  D -- Yes --> CAS["Cascaded pipeline&lt;br&gt;Transcribe + Claude Haiku 5.5 + Polly"]
+  D -- No --> S["Speech-to-speech pipeline&lt;br&gt;Nova 2 Sonic"]
+</pre></div>
+        <figcaption><b>FIG 5</b>Pipeline selection. The Session Broker makes this decision and writes it to the Session record.</figcaption>
+      </figure>
+      <h3>Live rehearsal with Nova 2 Sonic</h3>
+      <p>Claude does the reasoning before the session. Nova 2 Sonic does the live conversation. Claude helps again during the session only for hard follow-up questions.</p>
+      <figure class="fig">
+        <div class="chart"><pre class="mermaid">
+flowchart TD
+  A(["Session Broker signs WebSocket URL"]) --> B["Browser opens WebSocket to AgentCore Runtime"]
+  B --> C["Agent loads the Claude plan&lt;br&gt;persona, hard questions, deck summary"]
+  C --> D["Agent opens a Nova 2 Sonic stream&lt;br&gt;system prompt = persona and plan"]
+  D --> E["Employee speaks and changes slides"]
+  E --> F["Agent sends audio to Sonic&lt;br&gt;sends each slide change as text input"]
+  F --> G["Sonic detects the end of the turn"]
+  G --> H{"Does the persona need&lt;br&gt;a hard follow-up question?"}
+  H -- Yes --> I["Sonic calls the ask_claude tool asynchronously&lt;br&gt;and continues to speak"] --> J
+  H -- No --> J["Sonic streams the persona audio"]
+  J --> K["Browser plays audio"]
+  K --> L{"Is the Sonic connection&lt;br&gt;older than 6 minutes?"}
+  L -- Yes --> M["Open a new Sonic stream&lt;br&gt;send the conversation history"] --> N
+  L -- No --> N{"Is the session finished?"}
+  N -- No --> E
+  N -- Yes --> O["Write recording, Sonic transcript,&lt;br&gt;and slide timeline to S3"]
+  O --> P(["Session status = ANALYZING"])
+</pre></div>
+        <figcaption><b>FIG 6</b>Live rehearsal with Nova 2 Sonic. The employee can interrupt the persona at any time.</figcaption>
+      </figure>
+      <div class="callout warn">
+        <span class="tag">CAUTION</span>
+        <p>A Nova 2 Sonic connection stops after 8 minutes. Open a new connection at 6 minutes and send the conversation history to it. If you do not do this, a long rehearsal stops without warning.</p>
+      </div>
+      <h3>Live rehearsal with the cascaded pipeline</h3>
+      <figure class="fig">
+        <div class="chart"><pre class="mermaid">
+flowchart TD
+  A(["Session Broker signs WebSocket URL"]) --> B["Browser opens WebSocket to AgentCore Runtime"]
+  B --> C["Agent loads brief, personas, and memory"]
+  C --> D["Employee speaks and changes slides"]
+  D --> E["Browser sends audio frames and slide events"]
+  E --> F["Transcribe streams text with timestamps"]
+  F --> G{"Mode of this part of the session?"}
+  G -- "Presentation: talk" --> H["Personas listen&lt;br&gt;agent records time per slide"]
+  H --> I{"Interrupt rule met?&lt;br&gt;for example claim with no data"}
+  I -- No --> D
+  I -- Yes --> J
+  G -- "Call or Q and A" --> J["Agent selects which persona speaks"]
+  J --> K["Claude Haiku 5.5 streams reply&lt;br&gt;with deck content from Knowledge Base"]
+  K --> L["Polly speaks with the voice of that persona"]
+  L --> M["Browser plays audio&lt;br&gt;shows name of speaker"]
+  M --> N{"Is the session finished?"}
+  N -- No --> D
+  N -- Yes --> O["Write recording, transcript, and slide timeline to S3"]
+  O --> P(["Session status = ANALYZING"])
+</pre></div>
+        <figcaption><b>FIG 7</b>Live rehearsal with the cascaded pipeline. The agent decides which persona speaks. Each persona has its own Polly voice.</figcaption>
+      </figure>
+      <h3>Latency budget</h3>
+      <p>The target for the two pipelines is the same: less than 1000 ms from the end of user speech to the first persona audio.</p>
+      <p><strong>Nova 2 Sonic.</strong> The model does the turn detection, the reply, and the speech in one step. You cannot set a budget for each stage. Measure the full time in a spike before the pilot. Make an alarm at p90 above 1200 ms.</p>
+      <p><strong>Cascaded pipeline.</strong> Use this budget for each stage:</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Stage</th><th>Budget</th><th>How to keep the budget</th></tr></thead>
+        <tbody>
+          <tr><td>End-of-speech detection</td><td class="num">200 ms</td><td>Use a smart turn model to prevent early cut-off.</td></tr>
+          <tr><td>Final transcript</td><td class="num">250 ms</td><td>Start the LLM on a stable partial result.</td></tr>
+          <tr><td>LLM first token</td><td class="num">350 ms</td><td>Use Claude Haiku 5.5 and prompt caching. Get deck content before the turn, not during it.</td></tr>
+          <tr><td>TTS first audio</td><td class="num">150 ms</td><td>Send the first sentence to Polly immediately.</td></tr>
+          <tr><td>Network</td><td class="num">50–250 ms</td><td>Approximately 50 ms in North America. Up to 250 ms in Asia and Australia. Refer to section 13.</td></tr>
+          <tr><td><strong>Total</strong></td><td class="num"><strong>1000–1200 ms</strong></td><td>Make an alarm at p90 above 1200 ms in North America.</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout">
+        <span class="tag">NOTE</span>
+        <p>Do not search the Knowledge Base in the live turn. Get the likely content when the session starts and when the slide changes. Keep it in the agent context. This rule applies to the two pipelines.</p>
+      </div>
+    </section>
+
+    <section id="analysis">
+      <h2>Flow: feedback and readiness</h2>
+      <p>Feedback answers one question: "Am I ready for this event?" Thus, the system scores the rehearsal against the brief, not against a general standard.</p>
+      <figure class="fig">
+        <div class="chart"><pre class="mermaid">
+flowchart TD
+  A(["Recording, transcript, and slide timeline arrive in S3"]) --> B["EventBridge starts Step Functions"]
+  B --> BT["Batch Transcribe on the recording&lt;br&gt;word timestamps"]
+  BT --> P1
+  B --> P2
+  B --> P3
+  B --> P4
+  subgraph PAR["Parallel state"]
+    P1["Lambda: delivery metrics&lt;br&gt;pace, pauses, fillers, talk-to-listen ratio"]
+    P2["Lambda: timing&lt;br&gt;time per slide against time slot"]
+    P3["Claude Sonnet 5.5: content&lt;br&gt;key message coverage, accuracy against deck"]
+    P4["Claude Sonnet 5.5: answers&lt;br&gt;quality of each answer to a hard question"]
+  end
+  P1 --> J["Join results"]
+  P2 --> J
+  P3 --> J
+  P4 --> J
+  J --> K["Calculate readiness score 0 to 100"]
+  K --> L["Select top 3 fixes&lt;br&gt;write a better answer for the weakest question"]
+  L --> M["Write Feedback to DynamoDB"]
+  M --> N["Update long-term memory for the user"]
+  N --> O{"Did the employee share this rehearsal?"}
+  O -- Yes --> Q(["Notify manager"])
+  O -- No --> R(["Show feedback to employee only"])
+</pre></div>
+        <figcaption><b>FIG 8</b>Feedback workflow. Four scoring branches run at the same time.</figcaption>
+      </figure>
+      <h3>Score dimensions</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Dimension</th><th>Source</th><th>Measurement</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Message coverage</strong></td><td>Claude Sonnet 5.5</td><td>Percent of key messages that the employee said clearly.</td></tr>
+          <tr><td><strong>Accuracy</strong></td><td>Claude Sonnet 5.5 with deck</td><td>Statements that do not agree with the deck or company content.</td></tr>
+          <tr><td><strong>Answer quality</strong></td><td>Claude Sonnet 5.5</td><td>Each hard question: direct answer, evidence, and length.</td></tr>
+          <tr><td><strong>Timing</strong></td><td>Lambda</td><td>Total time and time per slide against the slot.</td></tr>
+          <tr><td><strong>Delivery</strong></td><td>Lambda</td><td>Words per minute, filler words per minute, long pauses.</td></tr>
+          <tr><td><strong>Listening</strong></td><td>Lambda</td><td>Talk-to-listen ratio and interruptions, for calls only.</td></tr>
+          <tr><td><strong>Clarity</strong></td><td>Speech intelligibility check</td><td>How easy the speech is to understand. No accent penalty.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="manager">
+      <h2>Flow: manager workflow</h2>
+      <figure class="fig">
+        <div class="chart"><pre class="mermaid">
+flowchart TD
+  A(["Manager selects Assign rehearsal"]) --> B["Select team members, type, and due date"]
+  B --> C["Optional: attach a deck or a scenario template"]
+  C --> D["System sends email and in-app task"]
+  D --> E["Employee completes rehearsal"]
+  E --> F{"Does company policy make sharing automatic?"}
+  F -- Yes --> H
+  F -- No --> G{"Does employee select Share?"}
+  G -- No --> G1(["Manager sees: completed, no details"])
+  G -- Yes --> H["Manager sees readiness, fixes, and recording"]
+  H --> I["Manager adds comments at a time point"]
+  I --> J["Employee gets the comments"]
+  J --> K{"Is readiness above the target?"}
+  K -- No --> E
+  K -- Yes --> L(["Team dashboard shows: ready"])
+</pre></div>
+        <figcaption><b>FIG 9</b>Manager workflow. The manager sees details only when the employee or the company policy allows it.</figcaption>
+      </figure>
+      <div class="callout">
+        <span class="tag">NOTE</span>
+        <p>Private practice is important. If employees think that managers watch every attempt, they will not practice. Keep "private by default" unless the company admin changes it.</p>
+      </div>
+    </section>
+
+    <section id="integrations">
+      <h2>Integrations</h2>
+      <p>AgentCore Identity keeps the OAuth tokens. AgentCore Gateway gives each integration to the agent as an MCP tool.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Integration</th><th>Use</th><th>Phase</th></tr></thead>
+        <tbody>
+          <tr><td><strong>SSO</strong> (Okta, Microsoft Entra ID, Google Workspace, any SAML 2.0 or OIDC)</td><td>Sign-in and roles.</td><td>1</td></tr>
+          <tr><td><strong>Calendar</strong> (Microsoft 365, Google Calendar)</td><td>Find important meetings. Import attendees. Suggest a rehearsal.</td><td>2</td></tr>
+          <tr><td><strong>CRM</strong> (Salesforce, HubSpot)</td><td>Get account and opportunity data for customer calls.</td><td>2</td></tr>
+          <tr><td><strong>Chat</strong> (Microsoft Teams, Slack)</td><td>Send assignments, reminders, and "ready" notices.</td><td>2</td></tr>
+          <tr><td><strong>LMS</strong> (SCORM, xAPI)</td><td>Send completion records to the learning system of the company.</td><td>3</td></tr>
+        </tbody>
+      </table></div>
+      <figure class="fig">
+        <div class="chart"><pre class="mermaid">
+flowchart LR
+  A(["Daily scheduled job&lt;br&gt;EventBridge Scheduler"]) --> B["Gateway calendar tool&lt;br&gt;token from AgentCore Identity"]
+  B --> C["Get meetings for next 7 days"]
+  C --> D{"External attendees&lt;br&gt;or title has demo, pitch, review?"}
+  D -- No --> X(["Do nothing"])
+  D -- Yes --> E["Make draft rehearsal&lt;br&gt;with attendees and agenda"]
+  E --> F(["Notify employee: rehearse before the meeting?"])
+</pre></div>
+        <figcaption><b>FIG 10</b>Calendar suggestion (Phase 2). The system reads only meetings of users who connect their calendar.</figcaption>
+      </figure>
+    </section>
+
+    <section id="global">
+      <h2>Region and global users</h2>
+      <p>The system runs in one AWS Region, us-east-1. This keeps the build, the deployment, and the operation simple. Users in all world regions can use the product.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Item</th><th>Location</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Web app</strong></td><td>CloudFront edge locations in all world regions.</td></tr>
+          <tr><td><strong>App backend</strong></td><td>us-east-1: Cognito, AppSync, DynamoDB, S3, Lambda, Step Functions.</td></tr>
+          <tr><td><strong>AI backend</strong></td><td>us-east-1: AgentCore Runtime, Memory, Gateway, Identity, Nova 2 Sonic, Claude, Transcribe, Polly.</td></tr>
+          <tr><td><strong>Customer data</strong></td><td>us-east-1 only.</td></tr>
+        </tbody>
+      </table></div>
+      <h3>Known limits of one region</h3>
+      <ul>
+        <li>Users far from us-east-1 get more voice delay. Measure the reply latency for each continent in the pilot.</li>
+        <li>Some customers, mostly in the EU, can ask for data in their own region. Give these customers a GDPR data processing agreement with Standard Contractual Clauses.</li>
+        <li>If a large customer needs data in another region, refer to OI-02.</li>
+      </ul>
+      <div class="callout warn">
+        <span class="tag">CAUTION</span>
+        <p>Some Claude models use cross-Region inference profiles. A profile can send a request to another region. Use only the US geography profile. Then all requests stay in US regions.</p>
+        <p>The Nova 2 Sonic stream does not operate across regions. Keep the agent and the model in us-east-1.</p>
+      </div>
+      <h3>Language support</h3>
+      <p>The product is for global teams. Many employees rehearse in English, but not all.</p>
+      <ul>
+        <li>MVP: English with all accents.</li>
+        <li>Phase 2: Spanish, French, German, Portuguese, Italian, and Hindi on Nova 2 Sonic. Japanese on the cascaded pipeline, because Nova 2 Sonic does not support it yet.</li>
+        <li>The employee selects the rehearsal language. The personas then speak that language.</li>
+      </ul>
+    </section>
+
+    <section id="security">
+      <h2>Security and compliance</h2>
+      <p>Enterprise buyers do a security review before they buy. Build these controls from the start.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Control</th><th>Implementation</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Encryption</strong></td><td>TLS 1.2 or higher in transit. AWS KMS at rest. One KMS key for each tenant on the enterprise plan.</td></tr>
+          <tr><td><strong>Data retention</strong></td><td>Each tenant sets the retention time for recordings. The default is 90 days. An S3 lifecycle rule and a Lambda job delete expired data.</td></tr>
+          <tr><td><strong>No-recording mode</strong></td><td>The tenant can turn off audio storage. The system then keeps only the transcript and scores.</td></tr>
+          <tr><td><strong>No model training</strong></td><td>Amazon Bedrock does not use customer prompts to train models. Write this in the contract.</td></tr>
+          <tr><td><strong>Audit log</strong></td><td>Record each admin action, share, export, and delete in an append-only audit table. CloudTrail records AWS API actions.</td></tr>
+          <tr><td><strong>Access by our staff</strong></td><td>Operators cannot read customer content. Break-glass access needs customer approval and makes an audit record.</td></tr>
+          <tr><td><strong>Data deletion</strong></td><td>One API deletes all tenant data in S3, DynamoDB, AgentCore Memory, and the Knowledge Base.</td></tr>
+          <tr><td><strong>Edge protection</strong></td><td>AWS WAF on Amplify Hosting. Rate limits on the Session Broker for each user and tenant.</td></tr>
+          <tr><td><strong>Certifications</strong></td><td>Plan for SOC 2 Type II and ISO 27001. Give a GDPR data processing agreement with Standard Contractual Clauses. Use AWS Artifact reports for the AWS layer.</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout warn">
+        <span class="tag">WARNING</span>
+        <p>Decks and client briefs can contain confidential business data. Do not send this content to an external API that is not in the data processing agreement.</p>
+      </div>
+    </section>
+
+    <section id="quality">
+      <h2>Quality and observability</h2>
+      <h3>Feedback accuracy</h3>
+      <ol class="steps">
+        <li><span>Record 50 rehearsals with consent from pilot users.</span></li>
+        <li><span>Get two experienced presenters or sales coaches to score each rehearsal.</span></li>
+        <li><span>Calculate the correlation between human scores and automated scores for each dimension.</span></li>
+        <li><span>If the correlation for a dimension is less than 0.7, change the rubric or the prompt.</span></li>
+        <li><span>Do the test again after each large prompt change. Use AgentCore Evaluations to run it automatically.</span></li>
+      </ol>
+      <h3>Metrics to monitor</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Metric</th><th>Source</th><th>Alarm</th></tr></thead>
+        <tbody>
+          <tr><td>Voice reply latency, p90, for each continent</td><td>AgentCore Observability</td><td class="num">&gt; 1200 ms</td></tr>
+          <tr><td>WebSocket drops per 100 sessions</td><td>Agent custom metric</td><td class="num">&gt; 3</td></tr>
+          <tr><td>Feedback workflow failures</td><td>Step Functions metrics</td><td class="num">&gt; 1%</td></tr>
+          <tr><td>Model and runtime cost for each tenant</td><td>Cost allocation tags with tenantId</td><td>Above plan margin</td></tr>
+          <tr><td>Rehearsals before the event, per active seat</td><td>App events</td><td>Business review</td></tr>
+          <tr><td>Employee rating "this helped me prepare"</td><td>App events</td><td class="num">&lt; 70%</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="deploy">
+      <h2>Build and deploy</h2>
+      <p>Amplify Gen 2 defines the backend in TypeScript. Custom AWS CDK stacks add the AgentCore resources and the feedback workflow. Each Git branch deploys a full, separate environment.</p>
+      <figure class="fig">
+        <div class="chart"><pre class="mermaid">
+flowchart TD
+  A(["Merge to staging branch"]) --> B["CI runs unit tests and tenant isolation tests"]
+  B --> C["Build agent container for ARM64&lt;br&gt;push to Amazon ECR"]
+  C --> D["Amplify deploys staging environment&lt;br&gt;app backend, AgentCore stack, React app"]
+  D --> E["Run end-to-end voice tests&lt;br&gt;and AgentCore Evaluations"]
+  E --> F{"Did all tests pass?"}
+  F -- No --> X(["Stop. Fix the defect."])
+  F -- Yes --> G["Merge to main&lt;br&gt;Amplify deploys production"]
+  G --> H{"Are error rate and latency normal&lt;br&gt;after 1 hour?"}
+  H -- No --> R(["Roll back runtime endpoint&lt;br&gt;to previous version"])
+  H -- Yes --> K(["Release complete"])
+</pre></div>
+        <figcaption><b>FIG 11</b>Release flow. Staging is a full copy of production. AgentCore Runtime endpoints point to fixed versions, so you can roll back quickly.</figcaption>
+      </figure>
+      <h3>Repository structure</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Path</th><th>Contents</th></tr></thead>
+        <tbody>
+          <tr><td><code>src/</code></td><td>React app: rehearsal setup, live session, feedback, manager dashboard, admin console.</td></tr>
+          <tr><td><code>amplify/auth/</code></td><td>Cognito, SAML and OIDC providers, custom claims Lambda.</td></tr>
+          <tr><td><code>amplify/data/</code></td><td>Data models and tenant authorization rules.</td></tr>
+          <tr><td><code>amplify/storage/</code></td><td>S3 paths per tenant.</td></tr>
+          <tr><td><code>amplify/functions/</code></td><td>Session Broker, file extraction, delivery metrics, Gateway tool targets.</td></tr>
+          <tr><td><code>amplify/custom/agentcore/</code></td><td>CDK stack: Runtime, Memory, Gateway, Identity, Knowledge Base.</td></tr>
+          <tr><td><code>amplify/custom/feedback/</code></td><td>CDK stack: Step Functions workflow and EventBridge rules.</td></tr>
+          <tr><td><code>agent/</code></td><td>Python audience agent: Pipecat pipeline, persona panel logic, Dockerfile.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="phases">
+      <h2>Roadmap</h2>
+      <div class="tbl"><table>
+        <thead><tr><th>Phase</th><th>Product scope</th><th>Architecture work</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Phase 1: Pilot</strong></td><td>Three rehearsal types, deck upload, persona panel, feedback, readiness score, SSO, basic manager view. English only.</td><td>One region, us-east-1. Amplify app, Cognito federation, Session Broker, AgentCore Runtime with Nova 2 Sonic and the cascaded fallback, Memory, Gateway, Knowledge Base, feedback workflow.</td></tr>
+          <tr><td><strong>Phase 2: Sell</strong></td><td>Assignments, comments, team dashboard, calendar and CRM, Teams and Slack, five more languages, company content library.</td><td>AgentCore Identity OAuth flows, SCIM endpoint, per-tenant KMS keys, admin console, audit log export.</td></tr>
+          <tr><td><strong>Phase 3: Scale</strong></td><td>Live-meeting prep in Teams and Zoom, LMS export, analytics for enablement teams.</td><td>AgentCore Evaluations in CI. AWS Marketplace listing. A second region only if customers need it (OI-02).</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="open">
+      <h2>Open items</h2>
+      <div class="tbl"><table>
+        <thead><tr><th>ID</th><th>Item</th><th>Options</th><th>Recommendation</th></tr></thead>
+        <tbody>
+          <tr><td class="num">OI-01</td><td>Clarity score source. AWS has no native pronunciation scoring service.</td><td>A vendor API, a model on Amazon SageMaker, or transcript confidence only.</td><td>Start with Transcribe word confidence. Add a vendor only if pilots need more detail.</td></tr>
+          <tr><td class="num">OI-02</td><td>Data residency outside the US.</td><td>Stay in us-east-1, or add a second region later.</td><td>Stay in us-east-1. Decide again only when a customer makes it a condition of the contract.</td></tr>
+          <tr><td class="num">OI-03</td><td>User provisioning.</td><td>Just-in-time on first sign-in, or SCIM.</td><td>Just-in-time for the pilot. SCIM before large customers.</td></tr>
+          <tr><td class="num">OI-04</td><td>Persona voices.</td><td>Nova 2 Sonic voices, Amazon Polly, or a third-party TTS through Pipecat.</td><td>Do a listening test for each persona voice on the two pipelines.</td></tr>
+          <tr><td class="num">OI-05</td><td>Competition: Yoodli, Second Nature, Hyperbound, Mindtickle.</td><td>Compete on sales role play, or on event-specific rehearsal with real materials.</td><td>Focus on rehearsal for a specific event with the real deck and real attendees.</td></tr>
+          <tr><td class="num">OI-06</td><td>Product name.</td><td>Closed. The name is GRWU, said "grew".</td><td>Register the domain and the trademark before you set the Cognito hosted UI domain.</td></tr>
+          <tr><td class="num">OI-07</td><td>Nova 2 Sonic limits: one voice for each connection, 8-minute connection, no word timestamps.</td><td>Wait for AWS updates, or build around each limit.</td><td>Do a spike before the pilot. Check if one Sonic session can change voice. If yes, move panel sessions to Sonic.</td></tr>
+          <tr><td class="num">OI-08</td><td>Reasoning quality of Nova 2 Sonic for hard questions.</td><td>Sonic only, or Sonic with the ask_claude tool.</td><td>Compare the two options with AgentCore Evaluations. Use the result to set when Sonic calls Claude.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="glossary">
+      <h2>Glossary</h2>
+      <div class="tbl"><table>
+        <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><strong>AgentCore</strong></td><td>Amazon Bedrock AgentCore. A set of AWS services to run, connect, and monitor AI agents.</td></tr>
+          <tr><td><strong>Brief</strong></td><td>The data that the employee gives about the event: type, time, attendees, goal, key messages, and materials.</td></tr>
+          <tr><td><strong>Cascaded pipeline</strong></td><td>A voice pipeline with three separate stages: speech to text, LLM, and text to speech.</td></tr>
+          <tr><td><strong>IdP</strong></td><td>Identity provider. The sign-in system of a company, for example Okta.</td></tr>
+          <tr><td><strong>MCP</strong></td><td>Model Context Protocol. A standard protocol that lets an agent use tools.</td></tr>
+          <tr><td><strong>Persona panel</strong></td><td>The set of AI personas that play the audience in one rehearsal.</td></tr>
+          <tr><td><strong>Pool</strong></td><td>A tenancy model. All tenants share the infrastructure. Each layer checks the tenant ID.</td></tr>
+          <tr><td><strong>Readiness score</strong></td><td>A score from 0 to 100. It shows how ready the employee is for the event in the brief.</td></tr>
+          <tr><td><strong>Speech-to-speech model</strong></td><td>One model that hears audio and speaks audio, for example Amazon Nova 2 Sonic.</td></tr>
+          <tr><td><strong>SCIM</strong></td><td>System for Cross-domain Identity Management. A standard to add and remove users automatically.</td></tr>
+          <tr><td><strong>Tenant</strong></td><td>One customer company and all of its data.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <footer>GRWU-ARC-001 · Revision C · 2026-11-13 · Written in ASD-STE100 Simplified Technical English.</footer>
+  </main>
+</div>
+
+<script>
+  /* Draws the flowcharts. Some viewers render Mermaid natively; when the charts are still
+     plain text after load, load Mermaid and render them here. */
+  (function () {
+    function pending() {
+      return Array.prototype.filter.call(document.querySelectorAll("pre.mermaid"), function (el) {
+        return !el.querySelector("svg") && !el.getAttribute("data-processed");
+      });
+    }
+    function render() {
+      var list = pending();
+      if (!list.length) return;
+      var dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      function run() {
+        window.mermaid.initialize({ startOnLoad: false, theme: dark ? "dark" : "neutral", securityLevel: "strict", flowchart: { htmlLabels: true } });
+        window.mermaid.run({ nodes: pending() });
+      }
+      if (window.mermaid) return run();
+      var s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js";
+      s.onload = run;
+      document.head.appendChild(s);
+    }
+    if (document.readyState === "complete") setTimeout(render, 600);
+    else window.addEventListener("load", function () { setTimeout(render, 600); });
+  })();
+</script>
