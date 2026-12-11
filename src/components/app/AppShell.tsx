@@ -7,7 +7,8 @@ import { UserMenu, useProfile } from "@/components/auth/UserMenu";
 import { LogoMark } from "@/components/brand/Logo";
 import styles from "./app.module.css";
 
-const NAV = [
+/* The signed-in navigation. The landing navbar shows the same links to a signed-in user. */
+export const APP_NAV = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/rehearsals/new", label: "New rehearsal" },
   { href: "/team", label: "Team" },
@@ -17,7 +18,7 @@ const NAV = [
 function NavLinks({ current }: { current?: string | null }) {
   return (
     <>
-      {NAV.map((n) => (
+      {APP_NAV.map((n) => (
         <Link key={n.href} href={n.href} aria-current={current === n.href ? "page" : undefined}>
           {n.label}
         </Link>
@@ -37,7 +38,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className={styles.page}>
       <header className={styles.top}>
-        <Link className={styles.logo} href="/dashboard" aria-label="GRWU dashboard">
+        <Link className={styles.logo} href="/" aria-label="GRWU home">
           <LogoMark variant="onLight" />
           GRWU
         </Link>

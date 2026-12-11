@@ -11,6 +11,10 @@ export function authErrorMessage(error: AuthError | unknown): string {
     case "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL":
     case "USER_ALREADY_EXISTS":
       return "An account with this email already exists. Sign in instead.";
+    case "EMAIL_NOT_VERIFIED":
+      return "Verify your email first. We sent you a new link; it can take a minute.";
+    case "INVALID_CALLBACK_URL":
+      return "This page cannot send a verification link. Contact help.";
     case "PASSWORD_TOO_SHORT":
       return "Use a password of 8 characters or more.";
     case "PASSWORD_TOO_LONG":

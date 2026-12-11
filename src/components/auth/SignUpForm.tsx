@@ -1,16 +1,16 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, EnvelopeSimple, LockSimple, User, UsersThree } from "@phosphor-icons/react";
 import { authErrorMessage } from "@/lib/auth-errors";
-import { backend } from "@/lib/backend";
+import { backend, currentUser } from "@/lib/backend";
 import { api, clearPendingInvite, pendingInvite } from "@/lib/data";
 import { PasswordField, SubmitButton, TextField } from "./fields";
 import styles from "./form.module.css";
 
-const steps = ["Your account", "Your team"] as const;
+const steps = ["Your account", "Verify email", "Your team"] as const;
 const AFTER_SIGN_UP = "/dashboard";
 
 // The backend asks for 8+ characters; the other rules help people pick a strong password.
@@ -32,36 +32,9 @@ export function SignUpForm() {
   const [password, setPassword] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [team, setTeam] = useState("");
-
-  const passwordOk = passwordRules.every((r) => r.test(password));
-  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-
-  async function submitAccount(e: FormEvent) {
-    e.preventDefault();
-    setError(undefined);
-    if (!name.trim() || !emailOk) return setError("Enter your name and a valid work email.");
-    if (!passwordOk) return setError("Your password does not meet all the rules yet.");
-    if (!agreed) return setError("Agree to the Terms and Privacy Policy to continue.");
-    setBusy(true);
-    try {
-      // Email verification is off (amplify.jsonc), so sign-up signs the user in at once.
-      const { error: signUpError } = await backend().auth.signUp.email({
-        email: email.trim(),
-        password,
-        name: name.trim(),
-      });
-      if (signUpError) {
-        setError(authErrorMessage(signUpError));
-        return;
-      }
-      if (await joinInvitedTeam()) return;
-      setStep(1);
-    } catch (err) {
-      setError(authErrorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const [resent, setResent] = useState(false);
+  // Back from the email link in another browser: verified, but not signed in here.
+  const [verifiedElsewhere, setVerifiedElsewhere] = useState(false);
 
   // Signed up from an invite link: join that team and skip naming a team.
   async function joinInvitedTeam() {
@@ -77,6 +50,94 @@ export function SignUpForm() {
       setError(err instanceof Error ? err.message : "Could not join the invited team.");
       return false;
     }
+  }
+
+  /*
+    The verification link comes back to /sign-up?verified=1, signed in. Join the invited team,
+    or go on to name the team. Read the URL after hydration: the page is prerendered.
+  */
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).has("verified")) return;
+    let live = true;
+    (async () => {
+      const user = await currentUser().catch(() => null);
+      if (!live) return;
+      if (!user) {
+        setVerifiedElsewhere(true);
+        setStep(1);
+        return;
+      }
+      if (await joinInvitedTeam()) return;
+      if (live) setStep(2);
+    })();
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, on return from the link
+  }, []);
+
+  // The link opens /sign-up?verified=1 on this site; the backend only accepts trusted origins.
+  const callbackURL = () => `${window.location.origin}/sign-up?verified=1`;
+
+  const passwordOk = passwordRules.every((r) => r.test(password));
+  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+
+  async function submitAccount(e: FormEvent) {
+    e.preventDefault();
+    setError(undefined);
+    if (!name.trim() || !emailOk) return setError("Enter your name and a valid work email.");
+    if (!passwordOk) return setError("Your password does not meet all the rules yet.");
+    if (!agreed) return setError("Agree to the Terms and Privacy Policy to continue.");
+    setBusy(true);
+    try {
+      // Email verification is on (amplify.jsonc): no session yet, the backend emails a link.
+      const { error: signUpError } = await backend().auth.signUp.email({
+        email: email.trim(),
+        password,
+        name: name.trim(),
+        callbackURL: callbackURL(),
+      });
+      if (signUpError) {
+        setError(authErrorMessage(signUpError));
+        return;
+      }
+      setStep(1);
+    } catch (err) {
+      setError(authErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Verified on another device (a phone): sign in here with the password just typed, then go on.
+  async function continueAfterVerify() {
+    setError(undefined);
+    setBusy(true);
+    try {
+      const { error: signInError } = await backend().auth.signIn.email({ email: email.trim(), password });
+      if (signInError) {
+        setError(
+          signInError.code === "EMAIL_NOT_VERIFIED"
+            ? "Your email is not verified yet. Open the link in the email, then try again."
+            : authErrorMessage(signInError),
+        );
+        return;
+      }
+      if (await joinInvitedTeam()) return;
+      setStep(2);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resend() {
+    setError(undefined);
+    const { error: resendError } = await backend().auth.resendVerificationEmail({
+      email: email.trim(),
+      callbackURL: callbackURL(),
+    });
+    if (resendError) return setError(authErrorMessage(resendError));
+    setResent(true);
   }
 
   async function submitTeam(e: FormEvent) {
@@ -204,6 +265,57 @@ export function SignUpForm() {
       )}
 
       {step === 1 && (
+        <>
+          <div className={styles.head}>
+            <h1 className={styles.title}>
+              {verifiedElsewhere ? (
+                <>
+                  Email <em>verified</em>.
+                </>
+              ) : (
+                <>
+                  Check your <em>email</em>.
+                </>
+              )}
+            </h1>
+            <p className={styles.sub} aria-live="polite">
+              {verifiedElsewhere
+                ? "Sign in, then name your team and invite your colleagues."
+                : <>We sent a link to <strong>{email || "your email"}</strong>. Open it to verify your email and continue. It can take a minute.</>}
+            </p>
+          </div>
+          {verifiedElsewhere ? (
+            <Link className={styles.primary} href="/sign-in?next=/team">
+              Sign in
+            </Link>
+          ) : (
+            <>
+            <button type="button" className={styles.primary} onClick={continueAfterVerify} disabled={busy}>
+              {busy ? "Checking" : "I've verified my email"}
+            </button>
+            <p className={styles.alt} aria-live="polite">
+              {resent ? (
+                "We sent a new link."
+              ) : (
+                <>
+                  No email?{" "}
+                  <button type="button" className={styles.textButton} onClick={resend}>
+                    Send a new link
+                  </button>
+                </>
+              )}
+            </p>
+            </>
+          )}
+          {error && (
+            <p className={styles.error} role="alert">
+              {error}
+            </p>
+          )}
+        </>
+      )}
+
+      {step === 2 && (
         <>
           <div className={styles.head}>
             <h1 className={styles.title}>

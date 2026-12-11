@@ -198,6 +198,7 @@
   width: 100%;
 }
 .primary {
+  text-decoration: none;
   border: 0;
   background: var(--grwu-ink);
   color: var(--grwu-white);

@@ -30,7 +30,7 @@ export function JoinTeam() {
         const info = await api<{ valid: boolean; teamName?: string }>("/api/invites/info", { body: { token } });
         if (!info.valid) return setState({ kind: "invalid" });
         try {
-          sessionStorage.setItem(INVITE_TOKEN_KEY, token);
+          localStorage.setItem(INVITE_TOKEN_KEY, token);
         } catch {
           // Storage blocked: the signed-in path still works.
         }

@@ -80,11 +80,12 @@ export function parseResult(value: unknown): FeedbackResult | null {
   return (typeof value === "string" ? JSON.parse(value) : value) as FeedbackResult;
 }
 
+/* localStorage, not sessionStorage: the email verification link can open in a new tab. */
 export const INVITE_TOKEN_KEY = "grwu:invite-token";
 
 export function pendingInvite(): string | null {
   try {
-    return sessionStorage.getItem(INVITE_TOKEN_KEY);
+    return localStorage.getItem(INVITE_TOKEN_KEY);
   } catch {
     return null;
   }
@@ -92,7 +93,7 @@ export function pendingInvite(): string | null {
 
 export function clearPendingInvite() {
   try {
-    sessionStorage.removeItem(INVITE_TOKEN_KEY);
+    localStorage.removeItem(INVITE_TOKEN_KEY);
   } catch {
     // ignore
   }

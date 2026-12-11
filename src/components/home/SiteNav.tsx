@@ -5,6 +5,7 @@ import Link from "next/link";
 import { LogoMark } from "@/components/brand/Logo";
 import { LiquidGlass } from "@/components/brand/LiquidGlass";
 import { UserMenu, useProfile } from "@/components/auth/UserMenu";
+import { APP_NAV } from "@/components/app/AppShell";
 import styles from "./SiteNav.module.css";
 
 const SCROLL_THRESHOLD = 24;
@@ -95,7 +96,8 @@ export function SiteNav() {
       window.clearTimeout(t);
       ro.disconnect();
     };
-  }, [scrolled]);
+    // The links change once we know whether the user is signed in, so measure again then.
+  }, [scrolled, profile]);
 
   const vars = clip
     ? ({
@@ -113,11 +115,22 @@ export function SiteNav() {
         <LogoMark variant={tone === "light" ? "onLight" : "onDark"} />
         GRWU
       </Link>
+      {/* Signed in: the same links as inside the app. Signed out (or still checking): the page sections. */}
       <nav ref={pillRef} className={styles.pillNav} aria-label="Main">
-        <Link href="/" aria-current="page">Home</Link>
-        <Link href="#product">Product</Link>
-        <Link href="#teams">For teams</Link>
-        <Link href="#pricing">Pricing</Link>
+        {profile ? (
+          APP_NAV.map((n) => (
+            <Link key={n.href} href={n.href}>
+              {n.label}
+            </Link>
+          ))
+        ) : (
+          <>
+            <Link href="/" aria-current="page">Home</Link>
+            <Link href="#product">Product</Link>
+            <Link href="#teams">For teams</Link>
+            <Link href="#pricing">Pricing</Link>
+          </>
+        )}
       </nav>
       <div className={styles.actions}>
         {profile ? (
