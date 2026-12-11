@@ -2,7 +2,6 @@ import type { CSSProperties } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  ChartBar,
   Check,
   ClipboardText,
   Envelope,
@@ -14,11 +13,11 @@ import {
   Plus,
   Presentation,
   ShareNetwork,
-  UsersThree,
 } from "@phosphor-icons/react/ssr";
 import { LogoMark } from "@/components/brand/Logo";
 import { LiquidGlass } from "@/components/brand/LiquidGlass";
 import { Reveal } from "@/components/home/Reveal";
+import { AudienceArt, DeckArt, FeedbackArt, PrivateArt } from "./FeatureArt";
 import { StepsDemo } from "./StepsDemo";
 import styles from "./landing.module.css";
 
@@ -27,10 +26,10 @@ const i = (n: number) => ({ "--i": n }) as CSSProperties;
 /* ---------- Features ---------- */
 
 const features = [
-  { icon: Presentation, title: "Your real deck", text: "Upload the slides. The panel asks about them." },
-  { icon: UsersThree, title: "Your real audience", text: "CFO, buyer, or board, built from your brief." },
-  { icon: ChartBar, title: "Feedback in a minute", text: "A readiness score and your top three fixes." },
-  { icon: LockSimple, title: "Private by default", text: "You choose what your team owner sees." },
+  { art: DeckArt, title: "Your real deck", text: "Upload the slides. The panel asks about them." },
+  { art: AudienceArt, title: "Your real audience", text: "CFO, buyer, or board, built from your brief." },
+  { art: FeedbackArt, title: "Feedback in a minute", text: "A readiness score and your top three fixes." },
+  { art: PrivateArt, title: "Private by default", text: "You choose what your team owner sees." },
 ];
 
 export function Features() {
@@ -38,10 +37,10 @@ export function Features() {
     <section id="product" className={`${styles.section} ${styles.white}`} aria-label="What GRWU does">
       <div className={styles.wrap}>
         <Reveal as="ul" className={styles.features}>
-          {features.map(({ icon: Icon, title, text }, n) => (
+          {features.map(({ art: Art, title, text }, n) => (
             <li key={title} style={i(n)}>
-              <span className={styles.tile}>
-                <Icon size={20} aria-hidden="true" />
+              <span className={styles.art}>
+                <Art />
               </span>
               <b>{title}</b>
               <span className={styles.muted}>{text}</span>

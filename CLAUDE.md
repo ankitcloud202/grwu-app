@@ -52,6 +52,7 @@ Use Phosphor Icons only: `@phosphor-icons/react` (https://phosphoricons.com). Do
 - Sizes: 16 in buttons and inline UI, 20 in nav and list rows, 24+ for empty states.
 - Icons inherit `currentColor`. Set color through CSS tokens, not the `color` prop with a hex value.
 - Decorative icons get `aria-hidden="true"`. Icon-only buttons need an `aria-label`.
+- Illustrations are not icons. The landing feature list uses isometric line-art scenes in `src/components/landing/FeatureArt.tsx` (true 30° isometric, Ink outline and hard Ink shadow, white tops, Mist sides, Sky Blue for the one part that matters). New illustrations follow that style; colours come from the `--iso-*` variables in `landing.module.css`.
 
 ## Styling
 

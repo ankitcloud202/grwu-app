@@ -95,7 +95,47 @@
   border-top: 1px solid color-mix(in srgb, var(--grwu-slate) 22%, transparent);
   min-width: 0;
 }
-.features .tile { margin-bottom: 8px; }
+/* Isometric illustration panel (FeatureArt.tsx). */
+.features .art {
+  --iso-ink: var(--grwu-ink);
+  --iso-rim: var(--grwu-ink);
+  --iso-top: var(--grwu-white);
+  --iso-left: var(--grwu-white);
+  --iso-side: var(--grwu-mist);
+  --iso-sh: var(--grwu-ink);
+  --iso-accent: var(--grwu-sky);
+  --iso-accent-side: color-mix(in srgb, var(--grwu-sky) 70%, var(--grwu-ink));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 152px;
+  margin-bottom: 12px;
+  border-radius: var(--grwu-radius-sm);
+  background: var(--grwu-mist);
+  border: 1px solid color-mix(in srgb, var(--grwu-sky) 16%, transparent);
+  overflow: hidden;
+}
+.iso {
+  display: block;
+  width: 100%;
+  max-width: 220px;
+  height: auto;
+  overflow: visible;
+}
+.iso .f { animation: iso-float 3.6s ease-in-out infinite; }
+.iso .tw {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: iso-twinkle 2.8s ease-in-out infinite;
+}
+@keyframes iso-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes iso-twinkle {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.3; transform: scale(0.7); }
+}
 .features b {
   font-weight: 500;
   font-size: var(--grwu-text-md);
@@ -769,6 +809,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .voice i { animation: none; }
+  .iso .f,
+  .iso .tw { animation: none; }
   .case,
   .primary,
   .ctaLight,
