@@ -127,14 +127,14 @@
 
   <main>
     <header>
-      <p class="eyebrow">Solution architecture · AWS, Amazon Bedrock AgentCore, AWS Amplify</p>
+      <p class="eyebrow">Solution architecture · AWS Amplify Gen 3, Amazon Bedrock AgentCore</p>
       <h1>GRWU</h1>
       <p class="tagline">Rehearse the room before you walk into it.</p>
       <p class="lede">This document gives the architecture for GRWU, an enterprise voice AI product. Employees use it to rehearse presentations, customer calls, and client dry runs before the real event.</p>
       <dl class="control">
         <div><dt>Document</dt><dd>GRWU-ARC-001</dd></div>
-        <div><dt>Revision</dt><dd>C (draft)</dd></div>
-        <div><dt>Date</dt><dd>2026-11-13</dd></div>
+        <div><dt>Revision</dt><dd>D (draft)</dd></div>
+        <div><dt>Date</dt><dd>2026-12-11</dd></div>
         <div><dt>Market</dt><dd>Global, B2B</dd></div>
         <div><dt>Language</dt><dd>ASD-STE100</dd></div>
       </dl>
@@ -149,6 +149,10 @@
         <li>How the system keeps the data of each customer company separate.</li>
         <li>Where the system runs and how it serves users in all world regions.</li>
       </ul>
+      <div class="callout">
+        <span class="tag">NOTE</span>
+        <p>Revision D changes the app platform from Amplify Gen 2 to AWS Amplify Gen 3. Gen 3 gives hosting, a managed Postgres database with row level security, sign-in, and a Data API in one service. Next.js server routes replace the app Lambda functions. AWS CDK deploys the AgentCore resources and the feedback workflow apart from the app. GRWU-ARC-002 shows the MVP as it is built.</p>
+      </div>
       <p>This document does not give UI designs, prompts, pricing, or the scoring rubric. Other documents will give these items. GRWU means "Get Ready With Us". Say the name as one word: "grew".</p>
       <div class="callout">
         <span class="tag">NOTE</span>
@@ -197,7 +201,7 @@
           <tr><td class="num">R-02</td><td>One session can have more than one persona.</td><td>The agent controls a panel of personas. Each persona has its own voice and goals. A panel session uses the cascaded pipeline. Refer to section 9.</td></tr>
           <tr><td class="num">R-03</td><td>The AI must use the real deck, agenda, and attendee data.</td><td>A per-tenant knowledge base gives this content to the agent. Refer to section 8.</td></tr>
           <tr><td class="num">R-04</td><td>The data of one company must never be visible to another company.</td><td>Tenant isolation at each layer. Refer to section 6.</td></tr>
-          <tr><td class="num">R-05</td><td>Each company must use its own SSO.</td><td>Amazon Cognito federates with the SAML or OIDC identity provider of each company.</td></tr>
+          <tr><td class="num">R-05</td><td>Each company must use its own SSO.</td><td>Amplify Gen 3 sign-in federates with the OIDC identity provider of each company. SAML providers connect through an Amazon Cognito user pool. Refer to section 7.</td></tr>
           <tr><td class="num">R-06</td><td>Customer data must stay in one known location.</td><td>All services and all customer data are in one AWS Region, us-east-1. Refer to section 13.</td></tr>
           <tr><td class="num">R-07</td><td>Feedback must be fair to all accents.</td><td>The clarity score measures intelligibility only. It does not compare the user to one "standard" accent.</td></tr>
           <tr><td class="num">R-08</td><td>Employees must control who sees their recordings.</td><td>Results are private by default. The employee selects "share" for each result. Company policy can change this default.</td></tr>
@@ -208,19 +212,19 @@
 
     <section id="overview">
       <h2>Architecture overview</h2>
-      <p>The system has two parts. Amplify gives the web app and the app backend. AgentCore gives the AI backend. All parts run in one AWS Region, us-east-1.</p>
+      <p>The system has two parts. AWS Amplify Gen 3 gives the web app and the app backend. AgentCore gives the AI backend. All parts run in one AWS Region, us-east-1.</p>
       <figure class="fig">
         <div class="chart"><pre class="mermaid">
 flowchart LR
   U(["Employee or manager&lt;br&gt;in web browser"])
   IDP["Company identity provider&lt;br&gt;Okta, Entra ID, Google"]
-  HOST["Amplify Hosting&lt;br&gt;React app + CloudFront"]
+  HOST["Amplify Gen 3 hosting&lt;br&gt;Next.js pages and server routes"]
 
   subgraph CELL["AWS Region us-east-1"]
-    AUTH["Amplify Auth&lt;br&gt;Cognito + SAML or OIDC"]
-    DATA["Amplify Data&lt;br&gt;AppSync + DynamoDB"]
-    STOR["Amplify Storage&lt;br&gt;S3, per-tenant prefix"]
-    FN["Session Broker&lt;br&gt;Lambda"]
+    AUTH["Amplify Gen 3 sign-in&lt;br&gt;OIDC, SAML through Cognito"]
+    DATA["Amplify Gen 3 Data API&lt;br&gt;Postgres + row level security"]
+    STOR["Amazon S3&lt;br&gt;S3 integration, per-tenant prefix"]
+    FN["Session Broker&lt;br&gt;Next.js server route"]
     RT["AgentCore Runtime&lt;br&gt;Audience agent with Pipecat"]
     MEM["AgentCore Memory"]
     GW["AgentCore Gateway"]
@@ -235,7 +239,7 @@ flowchart LR
   U --> HOST
   U --> AUTH
   AUTH <--> IDP
-  U -- "GraphQL" --> DATA
+  U -- "Data API" --> DATA
   U -- "Request session" --> FN
   U == "Audio and slide events&lt;br&gt;over WebSocket" ==> RT
   RT --> AI
@@ -259,11 +263,11 @@ flowchart LR
       <div class="tbl"><table>
         <thead><tr><th>Component</th><th>AWS service</th><th>Function</th><th>Phase</th></tr></thead>
         <tbody>
-          <tr><td><strong>Web app</strong></td><td>Amplify Hosting</td><td>Serves the React app from CloudFront edge locations in all world regions.</td><td>1</td></tr>
-          <tr><td><strong>Sign-in</strong></td><td>Amplify Auth (Amazon Cognito)</td><td>Federates with the SAML or OIDC provider of each company. Adds <code>tenantId</code> and role to the JWT.</td><td>1</td></tr>
-          <tr><td><strong>App data</strong></td><td>Amplify Data (AWS AppSync, DynamoDB)</td><td>Keeps tenants, users, rehearsals, sessions, feedback, comments, and assignments.</td><td>1</td></tr>
-          <tr><td><strong>Files</strong></td><td>Amplify Storage (Amazon S3)</td><td>Keeps decks, briefs, recordings, and transcripts under <code>tenants/{tenantId}/</code>.</td><td>1</td></tr>
-          <tr><td><strong>Session Broker</strong></td><td>Amplify Functions (AWS Lambda)</td><td>Checks the user, the tenant, and the seat licence. Signs a short-lived WebSocket URL for AgentCore Runtime.</td><td>1</td></tr>
+          <tr><td><strong>Web app</strong></td><td>Amplify Gen 3 hosting (Next.js adapter)</td><td>Serves the Next.js app from edge locations in all world regions. Runs the server routes.</td><td>1</td></tr>
+          <tr><td><strong>Sign-in</strong></td><td>Amplify Gen 3 sign-in</td><td>Federates with the OIDC provider of each company (<code>genericOAuth</code>). SAML connects through an Amazon Cognito user pool. The membership table gives <code>tenantId</code> and role.</td><td>1</td></tr>
+          <tr><td><strong>App data</strong></td><td>Amplify Gen 3 backend (Postgres, Data API)</td><td>Keeps tenants, users, rehearsals, sessions, feedback, comments, and assignments. Row level security checks the tenant on each row.</td><td>1</td></tr>
+          <tr><td><strong>Files</strong></td><td>Amazon S3 (Amplify S3 integration)</td><td>Keeps decks, briefs, recordings, and transcripts under <code>tenants/{tenantId}/</code>.</td><td>1</td></tr>
+          <tr><td><strong>Session Broker</strong></td><td>Next.js server route on Amplify Gen 3</td><td>Checks the user, the tenant, and the seat licence. Signs a short-lived WebSocket URL for AgentCore Runtime.</td><td>1</td></tr>
           <tr><td><strong>Audience agent</strong></td><td>AgentCore Runtime</td><td>Runs the Pipecat voice pipeline and the persona panel. Each session runs in its own isolated microVM.</td><td>1</td></tr>
           <tr><td><strong>Live voice model</strong></td><td>Amazon Bedrock, Amazon Nova 2 Sonic</td><td>Default for the live session. Hears and speaks audio directly. Detects turns, handles interruptions, and adapts to the tone of the speaker.</td><td>1</td></tr>
           <tr><td><strong>Live reasoning tool</strong></td><td>Amazon Bedrock, Claude Sonnet 5.5</td><td>Nova 2 Sonic calls Claude as an asynchronous tool for a hard follow-up question. Sonic continues to speak while Claude works.</td><td>1</td></tr>
@@ -276,7 +280,7 @@ flowchart LR
           <tr><td><strong>Tools</strong></td><td>AgentCore Gateway</td><td>Gives MCP tools: get rehearsal brief, search content, get attendee data, save note.</td><td>1</td></tr>
           <tr><td><strong>Credentials</strong></td><td>AgentCore Identity</td><td>Keeps OAuth tokens for Microsoft 365, Google, and Salesforce for each user. The agent code never sees the tokens.</td><td>1</td></tr>
           <tr><td><strong>Content index</strong></td><td>Bedrock Knowledge Bases, S3 Vectors</td><td>Indexes decks and company content. A tenant filter on each query limits results to one tenant.</td><td>1</td></tr>
-          <tr><td><strong>Feedback workflow</strong></td><td>Step Functions, Lambda, EventBridge</td><td>Starts after each session. Calculates scores, message coverage, and readiness.</td><td>1</td></tr>
+          <tr><td><strong>Feedback workflow</strong></td><td>Step Functions, Lambda, EventBridge (AWS CDK)</td><td>Starts after each session. Calculates scores, message coverage, and readiness. Writes results through the Data API. It runs outside the app, because an app request stops after 60 seconds.</td><td>1</td></tr>
           <tr><td><strong>Content safety</strong></td><td>Amazon Bedrock Guardrails</td><td>Blocks harmful output. Applies topic rules that each company admin sets.</td><td>1</td></tr>
           <tr><td><strong>Monitor</strong></td><td>AgentCore Observability, CloudWatch, CloudTrail</td><td>Records traces, latency per stage, errors, cost per tenant, and audit events.</td><td>1</td></tr>
         </tbody>
@@ -289,9 +293,9 @@ flowchart LR
       <figure class="fig">
         <div class="chart"><pre class="mermaid">
 flowchart TD
-  A(["Request from user"]) --> B["Cognito JWT contains tenantId and role"]
+  A(["Request from user"]) --> B["Gen 3 session gives the user ID&lt;br&gt;membership row gives tenantId and role"]
   B --> C{"Which layer?"}
-  C -- "App data" --> D["AppSync rule: allow only if record tenantGroup&lt;br&gt;is in the JWT groups"]
+  C -- "App data" --> D["Postgres row level security:&lt;br&gt;allow only rows of the tenant of auth.uid()"]
   C -- "Files" --> E["IAM policy limits access to&lt;br&gt;s3://bucket/tenants/tenantId/*"]
   C -- "Voice session" --> F["New microVM for each session&lt;br&gt;runtime session ID tagged with tenantId"]
   C -- "Agent memory" --> G["Memory namespace&lt;br&gt;/tenant/tenantId/user/userId"]
@@ -308,7 +312,7 @@ flowchart TD
       </figure>
       <div class="callout warn">
         <span class="tag">WARNING</span>
-        <p>Always read the tenant ID from the signed JWT or the IAM session tag. Never read it from a request body or a URL parameter. If you do not obey this rule, a user can read data of another company.</p>
+        <p>Always find the tenant ID from the signed session, a row level security policy, or the IAM session tag. Never read it from a request body or a URL parameter. If you do not obey this rule, a user can read data of another company.</p>
       </div>
       <h3>Procedure: test tenant isolation</h3>
       <ol class="steps">
@@ -326,25 +330,25 @@ flowchart TD
         <div class="chart"><pre class="mermaid">
 flowchart TD
   subgraph ON["Onboarding: one time for each company"]
-    O1(["Sales closes a deal"]) --> O3["Operator makes tenant record and Cognito group"]
-    O3 --> O4["Company admin adds SAML or OIDC metadata"]
-    O4 --> O5["Add company email domains&lt;br&gt;as IdP identifiers in Cognito"]
+    O1(["Sales closes a deal"]) --> O3["Operator makes tenant row"]
+    O3 --> O4["Company admin gives OIDC client details&lt;br&gt;or SAML metadata"]
+    O4 --> O5["Add the provider to backend.auth&lt;br&gt;and the email domains to the tenant row"]
   end
   subgraph SI["Sign-in: each time"]
     S1(["User types work email"]) --> S3{"Does the email domain&lt;br&gt;agree with an IdP identifier?"}
     S3 -- No --> S4(["Show: ask your admin"])
-    S3 -- Yes --> S6["Cognito sends user to company IdP"]
+    S3 -- Yes --> S6["Gen 3 sign-in sends user to company IdP&lt;br&gt;SAML through a Cognito user pool"]
     S6 --> S7["Company IdP signs in the user"]
-    S7 --> S8["Pre token generation Lambda&lt;br&gt;adds tenantId and role to JWT"]
+    S7 --> S8["Server adds the user to the tenant&lt;br&gt;on first sign-in, just in time"]
     S8 --> S9(["Show home page"])
   end
   O5 --> S1
 </pre></div>
-        <figcaption><b>FIG 3</b>Onboarding and sign-in. The user types only an email. Cognito finds the correct identity provider from the email domain.</figcaption>
+        <figcaption><b>FIG 3</b>Onboarding and sign-in. The user types only an email. The app finds the correct identity provider from the email domain.</figcaption>
       </figure>
       <div class="callout">
         <span class="tag">NOTE</span>
-        <p>Amazon Cognito does not support SCIM user sync. For automatic user removal, add a SCIM endpoint with API Gateway and Lambda in Phase 2. Until then, sign-in through the company IdP blocks removed users.</p>
+        <p>Amplify Gen 3 sign-in does not support SCIM user sync. For automatic user removal, add a SCIM endpoint as a server route in Phase 2. It uses the server-side admin API to ban and remove users. Until then, sign-in through the company IdP blocks removed users.</p>
       </div>
     </section>
 
@@ -359,11 +363,11 @@ flowchart TD
   C --> D["Upload deck, agenda, or notes&lt;br&gt;optional"]
   D --> E["Add attendees: name, role, main concern&lt;br&gt;or import from calendar"]
   E --> F["Add key messages and the goal of the event"]
-  F --> G["Lambda extracts text and slides&lt;br&gt;Knowledge Base indexes them with tenantId"]
+  F --> G["Server route extracts text and slides&lt;br&gt;Knowledge Base indexes them with tenantId"]
   G --> H["Claude Sonnet 5.5 makes the persona panel&lt;br&gt;and a list of likely hard questions"]
   H --> I{"Does the employee accept the panel?"}
   I -- "No: edit" --> J["Change persona style or difficulty"] --> I
-  I -- Yes --> K["Save Rehearsal record in DynamoDB"]
+  I -- Yes --> K["Save Rehearsal row in Postgres"]
   K --> L(["Start session"])
 </pre></div>
         <figcaption><b>FIG 4</b>Rehearsal setup. The employee can edit each persona before the session starts.</figcaption>
@@ -502,7 +506,7 @@ flowchart TD
   P4 --> J
   J --> K["Calculate readiness score 0 to 100"]
   K --> L["Select top 3 fixes&lt;br&gt;write a better answer for the weakest question"]
-  L --> M["Write Feedback to DynamoDB"]
+  L --> M["Write Feedback through the Data API&lt;br&gt;service_role, SigV4"]
   M --> N["Update long-term memory for the user"]
   N --> O{"Did the employee share this rehearsal?"}
   O -- Yes --> Q(["Notify manager"])
@@ -586,8 +590,8 @@ flowchart LR
       <div class="tbl"><table>
         <thead><tr><th>Item</th><th>Location</th></tr></thead>
         <tbody>
-          <tr><td><strong>Web app</strong></td><td>CloudFront edge locations in all world regions.</td></tr>
-          <tr><td><strong>App backend</strong></td><td>us-east-1: Cognito, AppSync, DynamoDB, S3, Lambda, Step Functions.</td></tr>
+          <tr><td><strong>Web app</strong></td><td>Amplify Gen 3 edge locations in all world regions.</td></tr>
+          <tr><td><strong>App backend</strong></td><td>us-east-1: Amplify Gen 3 (Postgres, sign-in, Data API, compute), S3, Step Functions, Lambda.</td></tr>
           <tr><td><strong>AI backend</strong></td><td>us-east-1: AgentCore Runtime, Memory, Gateway, Identity, Nova 2 Sonic, Claude, Transcribe, Polly.</td></tr>
           <tr><td><strong>Customer data</strong></td><td>us-east-1 only.</td></tr>
         </tbody>
@@ -624,8 +628,8 @@ flowchart LR
           <tr><td><strong>No model training</strong></td><td>Amazon Bedrock does not use customer prompts to train models. Write this in the contract.</td></tr>
           <tr><td><strong>Audit log</strong></td><td>Record each admin action, share, export, and delete in an append-only audit table. CloudTrail records AWS API actions.</td></tr>
           <tr><td><strong>Access by our staff</strong></td><td>Operators cannot read customer content. Break-glass access needs customer approval and makes an audit record.</td></tr>
-          <tr><td><strong>Data deletion</strong></td><td>One API deletes all tenant data in S3, DynamoDB, AgentCore Memory, and the Knowledge Base.</td></tr>
-          <tr><td><strong>Edge protection</strong></td><td>AWS WAF on Amplify Hosting. Rate limits on the Session Broker for each user and tenant.</td></tr>
+          <tr><td><strong>Data deletion</strong></td><td>One API deletes all tenant data in S3, Postgres, AgentCore Memory, and the Knowledge Base.</td></tr>
+          <tr><td><strong>Edge protection</strong></td><td>The Amplify Gen 3 managed firewall (AWS WAF). Rate limits on the Session Broker for each user and tenant.</td></tr>
           <tr><td><strong>Certifications</strong></td><td>Plan for SOC 2 Type II and ISO 27001. Give a GDPR data processing agreement with Standard Contractual Clauses. Use AWS Artifact reports for the AWS layer.</td></tr>
         </tbody>
       </table></div>
@@ -661,35 +665,34 @@ flowchart LR
 
     <section id="deploy">
       <h2>Build and deploy</h2>
-      <p>Amplify Gen 2 defines the backend in TypeScript. Custom AWS CDK stacks add the AgentCore resources and the feedback workflow. Each Git branch deploys a full, separate environment.</p>
+      <p>Amplify Gen 3 deploys the web app, the Postgres migrations, and the sign-in settings. A separate AWS CDK app deploys the AgentCore resources and the feedback workflow. Amplify Gen 3 gives a preview and a production environment, and a preview for each pull request.</p>
       <figure class="fig">
         <div class="chart"><pre class="mermaid">
 flowchart TD
   A(["Merge to staging branch"]) --> B["CI runs unit tests and tenant isolation tests"]
   B --> C["Build agent container for ARM64&lt;br&gt;push to Amazon ECR"]
-  C --> D["Amplify deploys staging environment&lt;br&gt;app backend, AgentCore stack, React app"]
+  C --> D["cdk deploy: AgentCore stack&lt;br&gt;aws amplifygen3 deploy: preview environment"]
   D --> E["Run end-to-end voice tests&lt;br&gt;and AgentCore Evaluations"]
   E --> F{"Did all tests pass?"}
   F -- No --> X(["Stop. Fix the defect."])
   F -- Yes --> G["Merge to main&lt;br&gt;Amplify deploys production"]
   G --> H{"Are error rate and latency normal&lt;br&gt;after 1 hour?"}
-  H -- No --> R(["Roll back runtime endpoint&lt;br&gt;to previous version"])
+  H -- No --> R(["Roll back the Amplify deployment&lt;br&gt;and the runtime endpoint"])
   H -- Yes --> K(["Release complete"])
 </pre></div>
-        <figcaption><b>FIG 11</b>Release flow. Staging is a full copy of production. AgentCore Runtime endpoints point to fixed versions, so you can roll back quickly.</figcaption>
+        <figcaption><b>FIG 11</b>Release flow. Preview is a full copy of production. Amplify Gen 3 rolls back in one step. AgentCore Runtime endpoints point to fixed versions. A rollback does not undo a database migration.</figcaption>
       </figure>
       <h3>Repository structure</h3>
       <div class="tbl"><table>
         <thead><tr><th>Path</th><th>Contents</th></tr></thead>
         <tbody>
-          <tr><td><code>src/</code></td><td>React app: rehearsal setup, live session, feedback, manager dashboard, admin console.</td></tr>
-          <tr><td><code>amplify/auth/</code></td><td>Cognito, SAML and OIDC providers, custom claims Lambda.</td></tr>
-          <tr><td><code>amplify/data/</code></td><td>Data models and tenant authorization rules.</td></tr>
-          <tr><td><code>amplify/storage/</code></td><td>S3 paths per tenant.</td></tr>
-          <tr><td><code>amplify/functions/</code></td><td>Session Broker, file extraction, delivery metrics, Gateway tool targets.</td></tr>
-          <tr><td><code>amplify/custom/agentcore/</code></td><td>CDK stack: Runtime, Memory, Gateway, Identity, Knowledge Base.</td></tr>
-          <tr><td><code>amplify/custom/feedback/</code></td><td>CDK stack: Step Functions workflow and EventBridge rules.</td></tr>
-          <tr><td><code>agent/</code></td><td>Python audience agent: Pipecat pipeline, persona panel logic, Dockerfile.</td></tr>
+          <tr><td><code>amplify.jsonc</code></td><td>Amplify Gen 3 app: build commands, sign-in settings, identity providers.</td></tr>
+          <tr><td><code>migrations/</code></td><td>Postgres tables, grants, and tenant row level security policies.</td></tr>
+          <tr><td><code>src/app/</code></td><td>Next.js app: rehearsal setup, live session, feedback, manager dashboard, admin console.</td></tr>
+          <tr><td><code>src/app/api/</code></td><td>Server routes: Session Broker, file extraction, team and admin actions, SCIM.</td></tr>
+          <tr><td><code>infra/agent/</code></td><td>CDK app: S3 bucket, Runtime, Memory, Gateway, Identity, Knowledge Base.</td></tr>
+          <tr><td><code>infra/feedback/</code></td><td>CDK app: Step Functions workflow and EventBridge rules.</td></tr>
+          <tr><td><code>ai-backend/</code></td><td>Python audience agent: voice pipeline and persona panel logic.</td></tr>
         </tbody>
       </table></div>
     </section>
@@ -699,7 +702,7 @@ flowchart TD
       <div class="tbl"><table>
         <thead><tr><th>Phase</th><th>Product scope</th><th>Architecture work</th></tr></thead>
         <tbody>
-          <tr><td><strong>Phase 1: Pilot</strong></td><td>Three rehearsal types, deck upload, persona panel, feedback, readiness score, SSO, basic manager view. English only.</td><td>One region, us-east-1. Amplify app, Cognito federation, Session Broker, AgentCore Runtime with Nova 2 Sonic and the cascaded fallback, Memory, Gateway, Knowledge Base, feedback workflow.</td></tr>
+          <tr><td><strong>Phase 1: Pilot</strong></td><td>Three rehearsal types, deck upload, persona panel, feedback, readiness score, SSO, basic manager view. English only.</td><td>One region, us-east-1. Amplify Gen 3 app, OIDC and SAML federation, Session Broker, AgentCore Runtime with Nova 2 Sonic and the cascaded fallback, Memory, Gateway, Knowledge Base, feedback workflow.</td></tr>
           <tr><td><strong>Phase 2: Sell</strong></td><td>Assignments, comments, team dashboard, calendar and CRM, Teams and Slack, five more languages, company content library.</td><td>AgentCore Identity OAuth flows, SCIM endpoint, per-tenant KMS keys, admin console, audit log export.</td></tr>
           <tr><td><strong>Phase 3: Scale</strong></td><td>Live-meeting prep in Teams and Zoom, LMS export, analytics for enablement teams.</td><td>AgentCore Evaluations in CI. AWS Marketplace listing. A second region only if customers need it (OI-02).</td></tr>
         </tbody>
@@ -716,7 +719,7 @@ flowchart TD
           <tr><td class="num">OI-03</td><td>User provisioning.</td><td>Just-in-time on first sign-in, or SCIM.</td><td>Just-in-time for the pilot. SCIM before large customers.</td></tr>
           <tr><td class="num">OI-04</td><td>Persona voices.</td><td>Nova 2 Sonic voices, Amazon Polly, or a third-party TTS through Pipecat.</td><td>Do a listening test for each persona voice on the two pipelines.</td></tr>
           <tr><td class="num">OI-05</td><td>Competition: Yoodli, Second Nature, Hyperbound, Mindtickle.</td><td>Compete on sales role play, or on event-specific rehearsal with real materials.</td><td>Focus on rehearsal for a specific event with the real deck and real attendees.</td></tr>
-          <tr><td class="num">OI-06</td><td>Product name.</td><td>Closed. The name is GRWU, said "grew".</td><td>Register the domain and the trademark before you set the Cognito hosted UI domain.</td></tr>
+          <tr><td class="num">OI-06</td><td>Product name.</td><td>Closed. The name is GRWU, said "grew".</td><td>Register the domain and the trademark before you set the custom domain of the app.</td></tr>
           <tr><td class="num">OI-07</td><td>Nova 2 Sonic limits: one voice for each connection, 8-minute connection, no word timestamps.</td><td>Wait for AWS updates, or build around each limit.</td><td>Do a spike before the pilot. Check if one Sonic session can change voice. If yes, move panel sessions to Sonic.</td></tr>
           <tr><td class="num">OI-08</td><td>Reasoning quality of Nova 2 Sonic for hard questions.</td><td>Sonic only, or Sonic with the ask_claude tool.</td><td>Compare the two options with AgentCore Evaluations. Use the result to set when Sonic calls Claude.</td></tr>
         </tbody>

@@ -131,13 +131,13 @@
 
   <main>
     <header>
-      <p class="eyebrow">Solution architecture · AWS, Amazon Bedrock AgentCore, AWS Amplify</p>
+      <p class="eyebrow">Solution architecture · AWS Amplify Gen 3, Amazon Bedrock AgentCore</p>
       <h1>GRWU <span class="badge">MVP</span></h1>
       <p class="lede">This document gives the minimum architecture for GRWU. A person signs up, makes a team, and invites colleagues. Each team member then rehearses by voice with an AI persona.</p>
       <dl class="control">
         <div><dt>Document</dt><dd>GRWU-ARC-002</dd></div>
-        <div><dt>Revision</dt><dd>A (draft)</dd></div>
-        <div><dt>Date</dt><dd>2026-11-14</dd></div>
+        <div><dt>Revision</dt><dd>C</dd></div>
+        <div><dt>Date</dt><dd>2026-12-11</dd></div>
         <div><dt>Region</dt><dd>us-east-1</dd></div>
         <div><dt>Language</dt><dd>ASD-STE100</dd></div>
       </dl>
@@ -148,17 +148,17 @@
       <p>The MVP must prove one thing: teams use voice rehearsal before real events, and the feedback helps them. Thus, the MVP has the minimum number of parts. The full design is in GRWU-ARC-001.</p>
       <div class="callout">
         <span class="tag">NOTE</span>
-        <p>Revision B changes, after the build started: the live voice model is Amazon Nova 2.5 Sonic (model <code>amazon.nova-2-5-sonic</code>). The owner copies a one-time invite link; GRWU does not send email in the MVP. The feedback is one Lambda that reads the transcript and calls Claude Sonnet 5.5; there is no Amazon Transcribe step and no Step Functions workflow. The agent uses AgentCore Runtime direct code deployment (a zip file), not a container image.</p>
+        <p>Revision C changes the app platform from Amplify Gen 2 to AWS Amplify Gen 3. Gen 3 gives hosting, a managed Postgres database, sign-in, and a Data API in one service. Next.js server routes replace the Lambda functions. The voice agent and its S3 bucket deploy with a separate AWS CDK app. This revision shows the system as it is built.</p>
       </div>
       <div class="scope">
         <div class="in">
           <h3>In the MVP</h3>
           <ul>
-            <li>Sign up and sign in with email and password, or with Google.</li>
-            <li>The first user makes a team and becomes the team owner.</li>
+            <li>Sign up and sign in with email and password.</li>
+            <li>Each new user gets a personal team and becomes the team owner.</li>
             <li>The owner invites team members with a one-time invite link.</li>
             <li>Three rehearsal types: presentation, customer call, client dry run.</li>
-            <li>Upload one deck or notes file for each rehearsal.</li>
+            <li>Upload one deck (PDF or PPTX) for each rehearsal.</li>
             <li>One AI persona for each rehearsal.</li>
             <li>Voice session with Nova 2.5 Sonic.</li>
             <li>Feedback with a readiness score and three fixes.</li>
@@ -169,13 +169,13 @@
         <div class="out">
           <h3>Not in the MVP</h3>
           <ul>
-            <li>Enterprise SSO (SAML, OIDC), SCIM.</li>
-            <li>Admin console, audit log export, per-team encryption keys.</li>
-            <li>Panel with more than one persona.</li>
-            <li>Cascaded voice pipeline.</li>
+            <li>Google sign-in, enterprise SSO (SAML, OIDC), SCIM.</li>
+            <li>Email verification and invite email. The owner copies the invite link.</li>
+            <li>Audio recordings. The system keeps the transcript only.</li>
+            <li>Agent memory across rehearsals.</li>
+            <li>Panel with more than one persona. Cascaded voice pipeline.</li>
             <li>Calendar, CRM, Teams, and Slack integrations.</li>
             <li>Company content library and Knowledge Base.</li>
-            <li>Rehearsal assignments and time-point comments.</li>
             <li>Payments. The MVP is a free pilot.</li>
             <li>More than one region, more than one language.</li>
           </ul>
@@ -200,8 +200,8 @@
       <div class="tbl"><table>
         <thead><tr><th>Role</th><th>How a user gets the role</th><th>What the role can do</th></tr></thead>
         <tbody>
-          <tr><td><strong>Owner</strong></td><td>Signs up without an invite. The system makes a new team for this user.</td><td>Everything a member can do. Invites and removes members. Sees team activity and shared results. Renames the team.</td></tr>
-          <tr><td><strong>Member</strong></td><td>Signs up from an invite link.</td><td>Makes rehearsals, practices, reads own feedback, and shares a result with the owner.</td></tr>
+          <tr><td><strong>Owner</strong></td><td>Signs up without an invite. The system makes a personal team for this user.</td><td>Everything a member can do. Invites and removes members. Sees team activity and shared results. Renames the team.</td></tr>
+          <tr><td><strong>Member</strong></td><td>Opens an invite link, then signs up or signs in.</td><td>Makes rehearsals, practices, reads own feedback, and shares a result with the owner.</td></tr>
         </tbody>
       </table></div>
       <p>Results are private by default. A member selects "Share with owner" for each result.</p>
@@ -211,109 +211,96 @@
       <h2>Architecture overview</h2>
       <p>The system has two parts in one AWS Region, us-east-1:</p>
       <ul>
-        <li><strong>App backend (Amplify Gen 2):</strong> sign-in, teams, rehearsals, files, and feedback records.</li>
-        <li><strong>AI backend (AgentCore):</strong> the live voice persona.</li>
+        <li><strong>Web app (Amplify Gen 3):</strong> hosting, Next.js pages and server routes, Postgres, sign-in, and the Data API.</li>
+        <li><strong>Voice agent (AgentCore):</strong> the live voice persona. It uses one S3 bucket with the web app.</li>
       </ul>
-      <p>A small Step Functions workflow makes the feedback after each session.</p>
+      <p>The audio goes directly from the browser to AgentCore Runtime. It does not go through the web app.</p>
       <figure class="fig">
         <div class="chart"><pre class="mermaid">
 flowchart LR
   U(["User in web browser"])
-  HOST["Amplify Hosting&lt;br&gt;React app + CloudFront"]
 
-  subgraph AMP["Amplify Gen 2 backend"]
-    AUTH["Amplify Auth&lt;br&gt;Cognito: email + Google"]
-    DATA["Amplify Data&lt;br&gt;AppSync + DynamoDB"]
-    STOR["Amplify Storage&lt;br&gt;S3"]
-    FN["Amplify Functions&lt;br&gt;Lambda: team, invite, session"]
+  subgraph AMP["AWS Amplify Gen 3 app"]
+    WEB["Hosting + Next.js&lt;br&gt;pages and server routes"]
+    AUTH["Sign-in&lt;br&gt;email + password"]
+    API["Data API&lt;br&gt;row level security"]
+    PG[("Postgres")]
   end
+
+  S3[("S3 bucket&lt;br&gt;S3 integration")]
 
   subgraph AC["Amazon Bedrock AgentCore"]
-    RT["AgentCore Runtime&lt;br&gt;Persona agent: Pipecat"]
-    MEM["AgentCore Memory"]
-    OBS["AgentCore Observability"]
+    RT["AgentCore Runtime&lt;br&gt;Strands BidiAgent"]
   end
 
-  subgraph AI["Models"]
+  subgraph AI["Amazon Bedrock models"]
     SONIC["Nova 2.5 Sonic&lt;br&gt;live voice"]
-    CL["Claude Sonnet 5.5&lt;br&gt;plan + feedback"]
+    CL["Claude Sonnet 5.5&lt;br&gt;plan, follow-ups, feedback"]
   end
 
-  SES["Amazon SES&lt;br&gt;invite email"]
-  SF["Step Functions&lt;br&gt;feedback workflow"]
-  TR["Amazon Transcribe&lt;br&gt;batch"]
-
-  U --> HOST
+  U --> WEB
   U --> AUTH
-  U -- "GraphQL" --> DATA
-  U -- "Upload deck" --> STOR
-  U -- "Invite, start session" --> FN
-  FN --> SES
-  FN --> CL
+  U -- "Read own rows" --> API
+  API --> PG
+  WEB -- "service_role" --> API
+  U -- "Upload deck, presigned URL" --> S3
+  WEB -- "Brief, deck, transcript" --> S3
+  WEB --> CL
   U == "Audio over WebSocket" ==> RT
   RT --> SONIC
   RT -- "ask_claude tool" --> CL
-  RT --> MEM
-  RT -- "Recording + transcript" --> STOR
-  STOR --> SF
-  SF --> TR
-  SF --> CL
-  SF -- "Feedback" --> DATA
-  RT -.-> OBS
+  RT -- "Read brief, write transcript" --> S3
 </pre></div>
-        <figcaption><b>FIG 1</b>MVP overview. The thick line is the real-time audio path. All other lines are request or event paths.</figcaption>
+        <figcaption><b>FIG 1</b>MVP overview. The thick line is the real-time audio path. All other lines are request paths.</figcaption>
       </figure>
     </section>
 
     <section id="components">
       <h2>Components</h2>
-      <p>The MVP uses 13 components. Do not add a component unless an MVP feature needs it.</p>
+      <p>The MVP uses 10 components. Do not add a component unless an MVP feature needs it.</p>
       <div class="tbl"><table>
         <thead><tr><th>Component</th><th>AWS service</th><th>Function</th></tr></thead>
         <tbody>
-          <tr><td><strong>Web app</strong></td><td>Amplify Hosting</td><td>Builds and serves the React app through CloudFront.</td></tr>
-          <tr><td><strong>Sign-in</strong></td><td>Amplify Auth (Cognito)</td><td>Email and password with email verification. Google sign-in. Gives a JWT to the app.</td></tr>
-          <tr><td><strong>App data</strong></td><td>Amplify Data (AppSync, DynamoDB)</td><td>Keeps teams, memberships, invites, rehearsals, sessions, and feedback.</td></tr>
-          <tr><td><strong>Files</strong></td><td>Amplify Storage (S3)</td><td>Keeps decks, recordings, and transcripts under <code>teams/{teamId}/users/{userId}/</code>.</td></tr>
-          <tr><td><strong>Team setup</strong></td><td>Lambda (Cognito post-confirmation trigger)</td><td>Makes a team for a new user, or adds the user to the team of the invite.</td></tr>
-          <tr><td><strong>Invites</strong></td><td>Lambda, Amazon SES</td><td>Makes an invite with a one-time token. Sends the invite link by email.</td></tr>
-          <tr><td><strong>Rehearsal plan</strong></td><td>Lambda, Claude Sonnet 5.5</td><td>Reads the brief and the deck. Makes the persona, the hard questions, and a short deck summary.</td></tr>
-          <tr><td><strong>Session Broker</strong></td><td>Lambda</td><td>Checks the user and the rehearsal. Signs a short-lived WebSocket URL for AgentCore Runtime.</td></tr>
-          <tr><td><strong>Persona agent</strong></td><td>AgentCore Runtime</td><td>Runs Pipecat with Nova 2.5 Sonic. Each session runs in its own microVM.</td></tr>
+          <tr><td><strong>Web app</strong></td><td>Amplify Gen 3 hosting (Next.js adapter)</td><td>Builds and serves the Next.js app. Runs the server routes in <code>src/app/api</code>.</td></tr>
+          <tr><td><strong>Sign-in</strong></td><td>Amplify Gen 3 auth</td><td>Email and password. Keeps the session in a cookie that server routes can read.</td></tr>
+          <tr><td><strong>App data</strong></td><td>Amplify Gen 3 backend (Postgres)</td><td>Keeps teams, memberships, invites, rehearsals, sessions, and feedback. The schema is in <code>migrations/</code>.</td></tr>
+          <tr><td><strong>Data API</strong></td><td>Amplify Gen 3 Data API</td><td>Lets the browser read its own rows. Row level security applies to each request.</td></tr>
+          <tr><td><strong>Files</strong></td><td>Amazon S3 (Amplify S3 integration)</td><td>Keeps decks, session briefs, and transcripts.</td></tr>
+          <tr><td><strong>Server routes</strong></td><td>Amplify Gen 3 compute</td><td>Team and invite actions, deck upload URLs, rehearsal plan, session start, and feedback. Each route checks the session first.</td></tr>
+          <tr><td><strong>Persona agent</strong></td><td>AgentCore Runtime</td><td>Runs a Strands <code>BidiAgent</code> with Nova 2.5 Sonic. Each session runs in its own microVM.</td></tr>
           <tr><td><strong>Live voice model</strong></td><td>Amazon Bedrock, Nova 2.5 Sonic</td><td>Hears the user and speaks for the persona.</td></tr>
-          <tr><td><strong>Agent memory</strong></td><td>AgentCore Memory</td><td>Keeps the weak points of each user across rehearsals.</td></tr>
-          <tr><td><strong>Feedback workflow</strong></td><td>Step Functions, Lambda, Transcribe (batch), Claude Sonnet 5.5</td><td>Gets word timestamps, calculates delivery metrics, and writes the readiness score and fixes.</td></tr>
-          <tr><td><strong>Monitor</strong></td><td>AgentCore Observability, CloudWatch</td><td>Records latency, errors, and model cost.</td></tr>
+          <tr><td><strong>Reasoning model</strong></td><td>Amazon Bedrock, Claude Sonnet 5.5</td><td>Makes the plan. Gives hard follow-up questions during the call. Writes the feedback.</td></tr>
+          <tr><td><strong>Monitor</strong></td><td>Amplify Gen 3 logs, AgentCore Observability, CloudWatch</td><td>Records access logs, errors, latency, and model use.</td></tr>
         </tbody>
       </table></div>
       <div class="callout">
         <span class="tag">NOTE</span>
-        <p>The MVP does not use AgentCore Gateway, AgentCore Identity, or Bedrock Knowledge Bases. The agent reads the rehearsal plan with its own IAM role. The deck summary goes directly in the prompt. Add these services when the integrations and the content library start.</p>
+        <p>The voice agent does not connect to Postgres. It reads a brief file from S3 and writes the transcript to S3. Thus, the agent role needs S3 access only.</p>
       </div>
     </section>
 
     <section id="signup">
       <h2>Flow: sign up and make a team</h2>
-      <p>A person who signs up without an invite becomes the owner of a new team.</p>
+      <p>Gen 3 sign-in has no trigger after sign-up. Thus, the server makes the personal team the first time that the user needs a team.</p>
       <figure class="fig">
         <div class="chart"><pre class="mermaid">
 flowchart TD
-  A(["Person opens GRWU"]) --> B{"Sign up with?"}
-  B -- "Email" --> C["Type email and password"]
-  C --> D["Cognito sends a verification code"]
-  D --> E["Person types the code"]
-  B -- "Google" --> F["Google signs in the person"]
-  E --> G["Cognito post-confirmation Lambda starts"]
-  F --> G
-  G --> H{"Is there a valid invite&lt;br&gt;for this email?"}
-  H -- Yes --> I["Add user to the team of the invite&lt;br&gt;role = member"]
-  H -- No --> J["Make a new Team&lt;br&gt;role = owner"]
-  J --> K["Ask for the team name"]
-  I --> L(["Show home page"])
-  K --> L
+  A(["Person opens GRWU"]) --> B["Type name, email, and password"]
+  B --> C["Gen 3 auth makes the user&lt;br&gt;and signs the user in"]
+  C --> D{"Is there an invite token&lt;br&gt;in this browser?"}
+  D -- Yes --> E["POST /api/invites/accept&lt;br&gt;role = member"]
+  D -- No --> F["Ask for the team name"]
+  F --> G["PATCH /api/team"]
+  G --> H["Server makes the personal team&lt;br&gt;if the user has none, role = owner"]
+  E --> I(["Show dashboard"])
+  H --> I
 </pre></div>
-        <figcaption><b>FIG 2</b>Sign-up. The same Lambda function handles a new owner and an invited member.</figcaption>
+        <figcaption><b>FIG 2</b>Sign-up. Email verification is off for the MVP, so the user signs in immediately.</figcaption>
       </figure>
+      <div class="callout">
+        <span class="tag">NOTE</span>
+        <p>A unique key on <code>memberships.user_id</code> makes the personal team safe if two requests arrive together. The second insert fails, and the server uses the first team.</p>
+      </div>
     </section>
 
     <section id="invite">
@@ -321,29 +308,28 @@ flowchart TD
       <figure class="fig">
         <div class="chart"><pre class="mermaid">
 flowchart TD
-  A(["Owner opens Team page"]) --> B["Owner types one or more emails"]
-  B --> C["inviteMembers Lambda checks: is the caller the owner?"]
-  C --> D{"Is the caller the owner?"}
-  D -- No --> D1(["Show error: only the owner can invite"])
-  D -- Yes --> E["Make Invite record&lt;br&gt;token, email, teamId, expires in 7 days"]
-  E --> F["SES sends email with link&lt;br&gt;/join?token=..."]
-  F --> G["Colleague opens the link"]
-  G --> H{"Is the token valid&lt;br&gt;and not expired?"}
-  H -- No --> H1(["Show: ask the owner for a new invite"])
-  H -- Yes --> I{"Does the colleague have an account?"}
-  I -- No --> J["Sign up with the invited email"] --> K
-  I -- Yes --> K["acceptInvite Lambda adds Membership&lt;br&gt;marks Invite as used"]
-  K --> L(["Colleague sees the team home page"])
+  A(["Owner opens Team page"]) --> B["Owner selects Make invite link"]
+  B --> C{"Is the caller the owner?"}
+  C -- No --> C1(["Show error: only the owner can do this"])
+  C -- Yes --> D["Make Invite row&lt;br&gt;token hash, team, expires in 7 days"]
+  D --> E["Owner copies the link /join?token=...&lt;br&gt;and sends it in chat or email"]
+  E --> F["Colleague opens the link"]
+  F --> G{"Is the token valid&lt;br&gt;and not expired?"}
+  G -- No --> G1(["Show: ask the owner for a new link"])
+  G -- Yes --> H{"Is the colleague signed in?"}
+  H -- No --> J["Sign up or sign in"] --> K
+  H -- Yes --> K["POST /api/invites/accept&lt;br&gt;adds Membership, marks Invite as used"]
+  K --> L(["Colleague sees the team dashboard"])
 </pre></div>
-        <figcaption><b>FIG 3</b>Invite and join. A token works one time only. The sign-up email must agree with the invited email.</figcaption>
+        <figcaption><b>FIG 3</b>Invite and join. A link works one time only.</figcaption>
       </figure>
       <div class="callout warn">
         <span class="tag">CAUTION</span>
-        <p>Keep only a hash of the invite token in DynamoDB. Send the plain token only in the email. If you do not do this, a person with read access to the table can join any team.</p>
+        <p>Keep only a SHA-256 hash of the invite token in Postgres. The plain token is only in the link. If you keep the plain token, a person with read access to the table can join any team.</p>
       </div>
       <div class="callout">
         <span class="tag">NOTE</span>
-        <p>In the MVP, one user is in one team only. If an invited email already has a team, show a message. Support more than one team later.</p>
+        <p>In the MVP, one user is in one team only. A new user can leave an empty personal team to join an invited team. A user with team members or rehearsals cannot join a second team.</p>
       </div>
     </section>
 
@@ -353,56 +339,62 @@ flowchart TD
         <div class="chart"><pre class="mermaid">
 flowchart TD
   A(["User selects New rehearsal"]) --> B["Select type&lt;br&gt;presentation, customer call, or client dry run"]
-  B --> C["Type the audience role and main concern&lt;br&gt;for example: client CFO, worried about cost"]
-  C --> D["Type the goal and up to 5 key messages"]
-  D --> E["Upload deck or notes&lt;br&gt;PDF or PPTX, max 20 MB, optional"]
-  E --> F["Set difficulty 1 to 5 and time slot"]
-  F --> G["makePlan Lambda extracts deck text"]
-  G --> H["Claude Sonnet 5.5 makes the plan&lt;br&gt;persona prompt, 5 hard questions, deck summary"]
-  H --> I["Save plan in the Rehearsal record"]
-  I --> J(["Show plan and Start button"])
+  B --> C["Type the audience role, concern, goal,&lt;br&gt;and up to 5 key messages"]
+  C --> D["Set difficulty 1 to 5 and time slot"]
+  D --> E{"Is there a deck?"}
+  E -- Yes --> F["POST /api/decks gives a presigned S3 URL&lt;br&gt;key = decks/userId/..."]
+  F --> G["Browser uploads the deck to S3"] --> H
+  E -- No --> H["POST /api/rehearsals&lt;br&gt;saves the Rehearsal row"]
+  H --> I["POST /api/rehearsals/id/plan&lt;br&gt;status = PLANNING"]
+  I --> J["Server extracts deck text&lt;br&gt;Claude Sonnet 5.5 makes the plan"]
+  J --> K["Save plan, status = READY"]
+  K --> L(["Rehearsal page shows the persona&lt;br&gt;and the Start button"])
 </pre></div>
-        <figcaption><b>FIG 4</b>Rehearsal setup. Claude does the reasoning before the session. The live session then uses the plan.</figcaption>
+        <figcaption><b>FIG 4</b>Rehearsal setup. The rehearsal page checks the plan status every 3 seconds until the plan is ready.</figcaption>
       </figure>
+      <div class="callout warn">
+        <span class="tag">CAUTION</span>
+        <p>Amplify Gen 3 stops a request after 60 seconds, but the server work continues. Thus, the plan route saves its result in Postgres. The browser reads the status. It does not wait for the response.</p>
+      </div>
     </section>
 
     <section id="live">
       <h2>Flow: live rehearsal</h2>
-      <p>The browser cannot put AWS credentials in a WebSocket header. Thus, the Session Broker signs a URL for the browser. The URL is valid for 5 minutes.</p>
+      <p>The browser cannot put AWS credentials in a WebSocket header. Thus, the server signs a URL for the browser with SigV4. The URL is valid for 5 minutes.</p>
       <figure class="fig">
         <div class="chart"><pre class="mermaid">
 flowchart TD
-  A(["User selects Start"]) --> B["Session Broker checks JWT&lt;br&gt;and that the user owns the rehearsal"]
-  B --> C["Make Session record&lt;br&gt;status = LIVE"]
-  C --> D["Sign WebSocket URL with SigV4&lt;br&gt;runtime session ID = Session ID"]
-  D --> E["Browser opens WebSocket to AgentCore Runtime"]
-  E --> F["Agent reads plan from DynamoDB&lt;br&gt;and weak points from AgentCore Memory"]
-  F --> G["Agent opens Nova 2.5 Sonic stream&lt;br&gt;system prompt = persona and plan"]
-  G --> H["User speaks&lt;br&gt;browser sends audio and slide changes"]
-  H --> I{"Does the persona need&lt;br&gt;a hard follow-up question?"}
-  I -- Yes --> J["Sonic calls ask_claude tool&lt;br&gt;and continues to speak"] --> K
-  I -- No --> K["Sonic streams persona audio to browser"]
-  K --> L{"Is the Sonic stream&lt;br&gt;older than 6 minutes?"}
-  L -- Yes --> M["Open new Sonic stream&lt;br&gt;send conversation history"] --> N
-  L -- No --> N{"Did the user select End,&lt;br&gt;or is the time slot over?"}
-  N -- No --> H
-  N -- Yes --> O["Write recording and transcript to S3"]
-  O --> P(["Session status = ANALYZING"])
+  A(["User selects Start"]) --> B["Browser gets the microphone"]
+  B --> C["POST /api/rehearsals/id/sessions&lt;br&gt;checks session, owner, plan, daily limit"]
+  C --> D["Make Session row, status = LIVE"]
+  D --> E["Write briefs/sessionId.json to S3&lt;br&gt;rehearsal and plan"]
+  E --> F["Sign WebSocket URL&lt;br&gt;runtime session ID = Session ID"]
+  F --> G["Browser opens WebSocket to AgentCore Runtime"]
+  G --> H["Agent reads the brief from S3&lt;br&gt;refuses an old or used brief"]
+  H --> I["Agent opens Nova 2.5 Sonic&lt;br&gt;system prompt = persona and plan"]
+  I --> J["User speaks, persona answers"]
+  J --> K{"Is the answer vague?"}
+  K -- Yes --> L["Sonic calls ask_claude tool"] --> J
+  K -- No --> M{"Did the user select End,&lt;br&gt;or is the time or idle limit reached?"}
+  M -- No --> J
+  M -- Yes --> N["Agent writes transcripts/sessionId.json"]
+  N --> O(["Agent sends ended, browser opens feedback page"])
 </pre></div>
         <figcaption><b>FIG 5</b>Live rehearsal. The user can interrupt the persona at any time.</figcaption>
       </figure>
       <div class="callout warn">
         <span class="tag">CAUTION</span>
-        <p>A Nova 2.5 Sonic connection stops after 8 minutes. Open a new connection at 6 minutes and send the conversation history. If you do not do this, a long rehearsal stops without warning.</p>
+        <p>A Nova Sonic connection has a maximum length. Test a 30-minute rehearsal before the pilot. If the stream stops, open a new stream and send the conversation history.</p>
       </div>
       <h3>Session limits for the MVP</h3>
       <div class="tbl"><table>
-        <thead><tr><th>Limit</th><th>Value</th><th>Reason</th></tr></thead>
+        <thead><tr><th>Limit</th><th>Value</th><th>Where</th></tr></thead>
         <tbody>
-          <tr><td>Maximum session length</td><td class="num">30 min</td><td>Controls model cost.</td></tr>
-          <tr><td>Sessions for each user each day</td><td class="num">10</td><td>Controls model cost. The Session Broker checks this limit.</td></tr>
-          <tr><td>Idle time before the session stops</td><td class="num">2 min</td><td>Stops sessions that users forget to end.</td></tr>
-          <tr><td>Reply latency target, p90</td><td class="num">&lt; 1200 ms</td><td>The conversation must feel natural.</td></tr>
+          <tr><td>Maximum session length</td><td class="num">30 min</td><td>Agent environment <code>MAX_SESSION_SEC</code>.</td></tr>
+          <tr><td>Sessions for each user each day</td><td class="num">10</td><td><code>src/lib/server/sessions.ts</code>.</td></tr>
+          <tr><td>Idle time before the session stops</td><td class="num">2 min</td><td>Agent environment <code>IDLE_SEC</code>.</td></tr>
+          <tr><td>Brief age before a call starts</td><td class="num">15 min</td><td>Agent environment <code>BRIEF_MAX_AGE_SEC</code>.</td></tr>
+          <tr><td>Reply latency target, p90</td><td class="num">&lt; 1200 ms</td><td>Measure in the pilot.</td></tr>
         </tbody>
       </table></div>
     </section>
@@ -413,116 +405,125 @@ flowchart TD
       <figure class="fig">
         <div class="chart"><pre class="mermaid">
 flowchart TD
-  A(["Recording arrives in S3"]) --> B["EventBridge starts Step Functions"]
-  B --> C["Transcribe batch job&lt;br&gt;word timestamps"]
-  C --> D["Lambda: delivery metrics&lt;br&gt;pace, pauses, filler words, time used"]
-  D --> E["Claude Sonnet 5.5: feedback&lt;br&gt;message coverage, answers to hard questions"]
-  E --> F["Calculate readiness score 0 to 100"]
-  F --> G["Select 3 fixes&lt;br&gt;write a better answer for the weakest question"]
-  G --> H["Write Feedback to DynamoDB&lt;br&gt;Session status = DONE"]
-  H --> I["Write weak points to AgentCore Memory"]
-  I --> J(["AppSync subscription shows feedback"])
-  C -. "Error" .-> X["Retry 2 times&lt;br&gt;then status = FAILED"]
-  E -. "Error" .-> X
+  A(["Browser gets ended from the agent"]) --> B["POST /api/sessions/id/finish"]
+  P(["Feedback page opens, status is LIVE"]) --> B
+  B --> C{"Is the transcript in S3?"}
+  C -- No --> C1(["Try again later"])
+  C -- Yes --> D{"Does this call change&lt;br&gt;status LIVE to ANALYZING?"}
+  D -- No --> D1(["Another call does the work"])
+  D -- Yes --> E["Server: delivery metrics&lt;br&gt;pace, filler words, talk share"]
+  E --> F["Claude Sonnet 5.5: feedback&lt;br&gt;coverage, answers, three fixes, better answer"]
+  F --> G["Write Feedback row&lt;br&gt;Session status = DONE"]
+  G --> H(["Feedback page shows the result"])
+  F -. "Error" .-> X["Session status = FAILED"]
 </pre></div>
-        <figcaption><b>FIG 6</b>Feedback workflow. The steps run in sequence. This is simpler to build and to debug.</figcaption>
+        <figcaption><b>FIG 6</b>Feedback. The finish route is safe to call more than one time. Only one call does the work.</figcaption>
       </figure>
       <h3>Feedback content</h3>
       <div class="tbl"><table>
         <thead><tr><th>Item</th><th>Source</th></tr></thead>
         <tbody>
-          <tr><td><strong>Readiness score</strong> (0 to 100)</td><td>Weighted total of the items below.</td></tr>
+          <tr><td><strong>Readiness score</strong> (0 to 100)</td><td>Claude: coverage 30%, answers 30%, delivery 20%, timing 20%.</td></tr>
           <tr><td><strong>Message coverage</strong></td><td>Claude: key messages that the user said clearly.</td></tr>
           <tr><td><strong>Answers</strong></td><td>Claude: quality of each answer to a hard question.</td></tr>
-          <tr><td><strong>Delivery</strong></td><td>Lambda: words per minute, filler words per minute, long pauses.</td></tr>
-          <tr><td><strong>Timing</strong></td><td>Lambda: time used against the time slot.</td></tr>
+          <tr><td><strong>Delivery</strong></td><td>Server: words per minute, filler words per minute, longest turn, talk share.</td></tr>
+          <tr><td><strong>Timing</strong></td><td>Claude: time used against the time slot.</td></tr>
           <tr><td><strong>Three fixes</strong></td><td>Claude: the three changes with the largest effect.</td></tr>
+          <tr><td><strong>Better answer</strong></td><td>Claude: the weakest answer, written again in the user's voice.</td></tr>
         </tbody>
       </table></div>
     </section>
 
     <section id="data">
       <h2>Data model</h2>
-      <p>Define these models in <code>amplify/data/resource.ts</code>. Each model is a DynamoDB table.</p>
+      <p>The tables are in <code>migrations/</code>. Each table is in the <code>public</code> schema of the Amplify Gen 3 Postgres database.</p>
       <div class="tbl"><table>
-        <thead><tr><th>Model</th><th>Key fields</th></tr></thead>
+        <thead><tr><th>Table</th><th>Key columns</th></tr></thead>
         <tbody>
-          <tr><td><strong>Team</strong></td><td>id, name, ownerId, createdAt</td></tr>
-          <tr><td><strong>Membership</strong></td><td>teamId, userId, email, displayName, role (OWNER or MEMBER), joinedAt</td></tr>
-          <tr><td><strong>Invite</strong></td><td>id, teamId, email, tokenHash, status (PENDING, USED, REVOKED), expiresAt</td></tr>
-          <tr><td><strong>Rehearsal</strong></td><td>id, teamId, userId, type, audienceRole, concern, goal, keyMessages, difficulty, timeSlotMin, deckKey, plan</td></tr>
-          <tr><td><strong>Session</strong></td><td>id, rehearsalId, teamId, userId, status (LIVE, ANALYZING, DONE, FAILED), startedAt, durationSec, recordingKey, transcriptKey</td></tr>
-          <tr><td><strong>Feedback</strong></td><td>sessionId, teamId, userId, readiness, coverage, answers, delivery, timing, fixes, sharedWithOwner</td></tr>
+          <tr><td><strong>teams</strong></td><td>id, name, owner_id, created_at</td></tr>
+          <tr><td><strong>memberships</strong></td><td>team_id, user_id (unique), email, display_name, role (OWNER or MEMBER), created_at</td></tr>
+          <tr><td><strong>invites</strong></td><td>team_id, token_hash (unique), created_by, status (PENDING, USED, REVOKED), expires_at, used_by</td></tr>
+          <tr><td><strong>rehearsals</strong></td><td>team_id, user_id, title, type, audience_role, concern, goal, key_messages, difficulty, time_slot_min, deck_key, plan_status, plan (jsonb)</td></tr>
+          <tr><td><strong>sessions</strong></td><td>rehearsal_id, team_id, user_id, status (LIVE, ANALYZING, DONE, FAILED), started_at, ended_at, duration_sec, transcript_key</td></tr>
+          <tr><td><strong>feedback</strong></td><td>session_id (unique), rehearsal_id, team_id, user_id, readiness, result (jsonb), shared_with_owner</td></tr>
         </tbody>
       </table></div>
+      <p>Each <code>user_id</code> refers to the Gen 3 auth user. When a user is deleted, Postgres deletes the rows of that user.</p>
     </section>
 
     <section id="access">
       <h2>Access rules</h2>
-      <p>Each team is separate. Each layer checks the team ID and the user ID from the signed JWT. No layer trusts a team ID from the browser.</p>
+      <p>Each team is separate. The server reads the user from the signed session. No layer trusts a team ID or a user ID from the browser.</p>
       <div class="tbl"><table>
         <thead><tr><th>Data</th><th>Member</th><th>Owner</th></tr></thead>
         <tbody>
-          <tr><td><strong>Own rehearsals, sessions, feedback</strong></td><td>Read and write</td><td>Read and write</td></tr>
-          <tr><td><strong>Feedback of other members</strong></td><td>No access</td><td>Read only if <code>sharedWithOwner</code> is true</td></tr>
+          <tr><td><strong>Own rehearsals, sessions, feedback</strong></td><td>Read. Change the share setting.</td><td>Read. Change the share setting.</td></tr>
+          <tr><td><strong>Feedback of other members</strong></td><td>No access</td><td>Read only if <code>shared_with_owner</code> is true</td></tr>
           <tr><td><strong>Session list of other members</strong></td><td>No access</td><td>Count and date only</td></tr>
-          <tr><td><strong>Team and member list</strong></td><td>Read</td><td>Read and write</td></tr>
+          <tr><td><strong>Team and member list</strong></td><td>Read</td><td>Read and change</td></tr>
           <tr><td><strong>Invites</strong></td><td>No access</td><td>Make and revoke</td></tr>
         </tbody>
       </table></div>
       <h3>How to apply the rules</h3>
       <ol class="steps">
-        <li><span>Use the Amplify <code>owner</code> rule for Rehearsal, Session, and Feedback.</span></li>
-        <li><span>Make a Cognito group <code>team-{teamId}</code> for each team. Use it for Team and Membership read access.</span></li>
-        <li><span>Do owner-only actions in Lambda custom mutations. Each Lambda checks the role in Membership.</span></li>
-        <li><span>Give the owner shared results through a custom query <code>teamResults</code>. It returns only shared feedback.</span></li>
-        <li><span>Limit S3 access to <code>teams/{teamId}/users/{userId}/*</code> for each user.</span></li>
+        <li><span>Turn on row level security for each table in its migration.</span></li>
+        <li><span>For <code>rehearsals</code>, <code>sessions</code>, and <code>feedback</code>, grant <code>select</code> to <code>authenticated</code> with the policy <code>(select auth.uid()) = user_id</code>.</span></li>
+        <li><span>For <code>feedback</code>, grant <code>update</code> on the column <code>shared_with_owner</code> only.</span></li>
+        <li><span>Give no grant on <code>teams</code>, <code>memberships</code>, or <code>invites</code> to browser roles.</span></li>
+        <li><span>Do all writes in server routes with the <code>service_role</code> client. Each route checks the session and the role first.</span></li>
+        <li><span>Put decks under <code>decks/{userId}/</code>. The server refuses a deck key with a different user ID.</span></li>
       </ol>
       <div class="callout">
         <span class="tag">NOTE</span>
-        <p>Make two test teams before the pilot. Sign in as a member of team A. Try to read each record and file of team B. Make sure that each request fails.</p>
+        <p>Make two test teams before the pilot. Sign in as a member of team A. Try to read each row and file of team B. Make sure that each request fails.</p>
       </div>
     </section>
 
     <section id="security">
       <h2>Security basics</h2>
       <ul>
-        <li>Encrypt S3 and DynamoDB with AWS managed keys.</li>
-        <li>Delete recordings after 30 days with an S3 lifecycle rule. Keep transcripts and feedback.</li>
-        <li>Give a "Delete my data" button. It deletes the S3 files, records, and AgentCore Memory of the user.</li>
-        <li>Give each Lambda function and the agent runtime its own IAM role with minimum permissions.</li>
-        <li>Use Cognito advanced security for sign-up abuse. Set a rate limit on invites: 50 for each team each day.</li>
+        <li>Encrypt S3 with S3 managed keys. Refuse plain HTTP to the bucket. Block all public access.</li>
+        <li>Keep the <code>service_role</code> client in server code only. Never send it to the browser.</li>
+        <li>Give each Amplify environment its own IAM role with minimum permissions (<code>infra/amplify-role.sh</code>).</li>
+        <li>Give the agent runtime its own IAM role. It can read briefs and write transcripts only.</li>
+        <li>Delete briefs after 7 days with an S3 lifecycle rule.</li>
+        <li>Set a rate limit on invites: 50 for each team each day. Set 25 people for each team.</li>
+        <li>Keep the managed firewall (AWS WAF) on for each Amplify environment.</li>
         <li>Show a recording notice before the first session.</li>
-        <li>Use only the US cross-Region inference profile for Claude.</li>
       </ul>
     </section>
 
     <section id="deploy">
       <h2>Build and deploy</h2>
-      <p>One repository deploys all parts. Amplify Gen 2 deploys the app backend. A custom CDK stack in <code>amplify/backend.ts</code> deploys AgentCore and the feedback workflow.</p>
+      <p>One repository has all parts. Two tools deploy them. The steps are in <code>docs/DEPLOY.md</code>.</p>
       <figure class="fig">
         <div class="chart"><pre class="mermaid">
 flowchart LR
-  A(["Push to Git branch"]) --> B["Amplify Hosting starts build"]
-  B --> C["Build agent container ARM64&lt;br&gt;push to Amazon ECR"]
-  C --> D["Deploy backend&lt;br&gt;Auth, Data, Storage, Functions&lt;br&gt;AgentCore stack, Step Functions"]
-  D --> E["Build and deploy React app"]
-  E --> F{"Which branch?"}
-  F -- "dev" --> G(["Dev environment"])
-  F -- "main" --> H(["Production"])
+  A(["cdk deploy in infra/agent"]) --> B["S3 bucket and&lt;br&gt;AgentCore Runtime"]
+  B --> C["infra/amplify-role.sh&lt;br&gt;one IAM role for each environment"]
+  C --> D["aws amplifygen3 create&lt;br&gt;full role-permissions mode"]
+  D --> E["Connect S3 integration&lt;br&gt;set AGENT_RUNTIME_ARN"]
+  E --> F["aws amplifygen3 deploy"]
+  F --> G(["preview"])
+  G -- "Check passes" --> H(["production"])
 </pre></div>
-        <figcaption><b>FIG 7</b>Build and deploy. Each branch gets a full, separate environment.</figcaption>
+        <figcaption><b>FIG 7</b>Build and deploy. Each deploy applies new migrations before the new version goes live.</figcaption>
       </figure>
+      <div class="callout">
+        <span class="tag">NOTE</span>
+        <p>Amplify has no first-party integration for AgentCore or the Claude endpoint. Thus, the environments use <code>full</code> role-permissions mode with a role of our own. The role gives only the permissions that GRWU needs.</p>
+      </div>
       <div class="tbl"><table>
         <thead><tr><th>Path</th><th>Contents</th></tr></thead>
         <tbody>
-          <tr><td><code>src/</code></td><td>React app: sign-up, team page, rehearsal setup, live session, feedback, team activity.</td></tr>
-          <tr><td><code>amplify/auth/</code></td><td>Cognito settings, Google sign-in, post-confirmation trigger.</td></tr>
-          <tr><td><code>amplify/data/</code></td><td>Data models, access rules, custom mutations and queries.</td></tr>
-          <tr><td><code>amplify/storage/</code></td><td>S3 paths and access rules.</td></tr>
-          <tr><td><code>amplify/functions/</code></td><td>teamSetup, inviteMembers, acceptInvite, makePlan, sessionBroker, deliveryMetrics.</td></tr>
-          <tr><td><code>amplify/custom/</code></td><td>CDK stack: AgentCore Runtime and Memory, Step Functions, EventBridge rule.</td></tr>
-          <tr><td><code>agent/</code></td><td>Python persona agent: Pipecat with Nova 2.5 Sonic, ask_claude tool, Dockerfile.</td></tr>
+          <tr><td><code>amplify.jsonc</code></td><td>Amplify Gen 3 app: build commands and sign-in settings.</td></tr>
+          <tr><td><code>migrations/</code></td><td>Postgres tables, grants, and row level security policies.</td></tr>
+          <tr><td><code>src/app/</code></td><td>Next.js pages. Server routes are in <code>src/app/api</code>.</td></tr>
+          <tr><td><code>src/lib/server/</code></td><td>Server code: session check, database, S3, Claude, AgentCore URL signing.</td></tr>
+          <tr><td><code>src/lib/backend.ts</code></td><td>Browser client for sign-in and the Data API.</td></tr>
+          <tr><td><code>ai-backend/</code></td><td>Python persona agent: Strands <code>BidiAgent</code>, Nova 2.5 Sonic, ask_claude tool.</td></tr>
+          <tr><td><code>infra/agent/</code></td><td>CDK app: S3 bucket and AgentCore Runtime.</td></tr>
+          <tr><td><code>infra/amplify-role.sh</code></td><td>IAM role for each Amplify environment.</td></tr>
         </tbody>
       </table></div>
     </section>
@@ -531,13 +532,13 @@ flowchart LR
       <h2>Build order</h2>
       <p>Build the riskiest part first. The voice session is the riskiest part.</p>
       <ol class="steps">
-        <li><span><strong>Voice spike.</strong> Deploy the Pipecat and Nova 2.5 Sonic agent to AgentCore Runtime. Test latency and the 6-minute stream change.</span></li>
-        <li><span><strong>Sign-up and teams.</strong> Add Cognito, the team setup Lambda, invites, and the team page.</span></li>
-        <li><span><strong>Rehearsal setup.</strong> Add deck upload and the Claude plan.</span></li>
-        <li><span><strong>Live session.</strong> Connect the Session Broker, the plan, and the agent.</span></li>
-        <li><span><strong>Feedback.</strong> Add the Step Functions workflow and the feedback page.</span></li>
-        <li><span><strong>Team activity.</strong> Add sharing and the owner view.</span></li>
-        <li><span><strong>Pilot.</strong> Do the access tests. Invite three to five teams.</span></li>
+        <li><span><strong>Voice spike.</strong> Deploy the agent to AgentCore Runtime. Measure latency. Done in the first build. For long sessions, refer to OI-01.</span></li>
+        <li><span><strong>Sign-up and teams.</strong> Add Gen 3 sign-in, the team routes, invites, and the team page. Done.</span></li>
+        <li><span><strong>Rehearsal setup.</strong> Add deck upload and the Claude plan. Done.</span></li>
+        <li><span><strong>Live session.</strong> Connect the session route, the brief, and the agent. Done.</span></li>
+        <li><span><strong>Feedback.</strong> Add the finish route and the feedback page. Done.</span></li>
+        <li><span><strong>Team activity.</strong> Add sharing and the owner view. Done.</span></li>
+        <li><span><strong>Pilot.</strong> Deploy to preview. Do the access tests. Invite three to five teams.</span></li>
       </ol>
     </section>
 
@@ -547,12 +548,14 @@ flowchart LR
       <div class="tbl"><table>
         <thead><tr><th>Addition</th><th>Change to the MVP</th></tr></thead>
         <tbody>
-          <tr><td><strong>Enterprise SSO</strong></td><td>Add SAML and OIDC providers to the same Cognito user pool. The team becomes a tenant.</td></tr>
-          <tr><td><strong>Persona panels</strong></td><td>Add the cascaded pipeline to the same agent container.</td></tr>
+          <tr><td><strong>Google sign-in</strong></td><td>Add <code>google</code> to <code>backend.auth.socialProviders</code> in <code>amplify.jsonc</code>.</td></tr>
+          <tr><td><strong>Enterprise SSO</strong></td><td>Add OIDC providers with the <code>genericOAuth</code> plugin. The team becomes a tenant.</td></tr>
+          <tr><td><strong>Email verification</strong></td><td>Set <code>requireEmailVerification</code>. Add an SMTP server for more than 100 auth emails each day.</td></tr>
+          <tr><td><strong>Agent memory</strong></td><td>Add AgentCore Memory with a namespace for each user.</td></tr>
+          <tr><td><strong>Persona panels</strong></td><td>Add the cascaded pipeline to the same agent.</td></tr>
           <tr><td><strong>Integrations</strong></td><td>Add AgentCore Gateway and AgentCore Identity.</td></tr>
           <tr><td><strong>Company content</strong></td><td>Add a Bedrock Knowledge Base with a team filter.</td></tr>
-          <tr><td><strong>Manager features</strong></td><td>Add assignments and comments to the data model.</td></tr>
-          <tr><td><strong>Payments</strong></td><td>Add a seat count to Team and a payment provider webhook.</td></tr>
+          <tr><td><strong>Payments</strong></td><td>Add a seat count to <code>teams</code> and a payment provider webhook route.</td></tr>
         </tbody>
       </table></div>
     </section>
@@ -562,16 +565,18 @@ flowchart LR
       <div class="tbl"><table>
         <thead><tr><th>ID</th><th>Item</th><th>Recommendation</th></tr></thead>
         <tbody>
-          <tr><td class="num">OI-01</td><td>Nova 2.5 Sonic quality for hard questions and long sessions.</td><td>Do the voice spike first. If it fails, use the cascaded pipeline from GRWU-ARC-001.</td></tr>
+          <tr><td class="num">OI-01</td><td>Nova 2.5 Sonic quality for hard questions and long sessions.</td><td>Test 30-minute sessions on preview. If quality is low, use the cascaded pipeline from GRWU-ARC-001.</td></tr>
           <tr><td class="num">OI-02</td><td>One user in more than one team.</td><td>Not in the MVP. Add a team selector later.</td></tr>
           <tr><td class="num">OI-03</td><td>Owner leaves the company.</td><td>For the MVP, support staff move the owner role. Add "transfer ownership" later.</td></tr>
-          <tr><td class="num">OI-04</td><td>Readiness score weights.</td><td>Start with equal weights. Change them after human review of 50 pilot sessions.</td></tr>
-          <tr><td class="num">OI-05</td><td>Team size limit for the free pilot.</td><td>Set 25 members for each team.</td></tr>
+          <tr><td class="num">OI-04</td><td>Readiness score weights.</td><td>Keep the current weights. Change them after human review of 50 pilot sessions.</td></tr>
+          <tr><td class="num">OI-05</td><td>Sign-up abuse on a public URL. Email verification is off.</td><td>Keep the daily session limit. Turn on email verification or access control before a wide launch.</td></tr>
+          <tr><td class="num">OI-06</td><td>"Delete my data" button.</td><td>Add a route that deletes the user, the S3 files, and the rows. Postgres deletes the rows when the user is deleted.</td></tr>
+          <tr><td class="num">OI-07</td><td>A session that stays LIVE when the agent stops before it writes the transcript.</td><td>Mark LIVE sessions older than 1 hour as FAILED when the user opens the dashboard.</td></tr>
         </tbody>
       </table></div>
     </section>
 
-    <footer>GRWU-ARC-002 · Revision B · 2026-11-14 · Written in ASD-STE100 Simplified Technical English.</footer>
+    <footer>GRWU-ARC-002 · Revision C · 2026-12-11 · Written in ASD-STE100 Simplified Technical English.</footer>
   </main>
 </div>
 

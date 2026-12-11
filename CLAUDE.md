@@ -5,7 +5,7 @@
 GRWU ("Get Ready With Us", said "grew") is a voice AI rehearsal product for teams. People rehearse presentations, customer calls and client dry runs with a live AI audience, then get a readiness score.
 
 - Stack: Next.js 16 (App Router, `src/`) on **AWS Amplify Gen 3** (`amplify.jsonc`, `aws amplifygen3`). Voice agent on Amazon Bedrock AgentCore. One Region: us-east-1.
-- `docs/architecture/*.html` describe the first (Amplify Gen 2) design. The product scope still holds; the build is now Gen 3 (README "Architecture").
+- MVP architecture (as built): `docs/architecture/grwu-mvp-architecture.html`. Full architecture (later phases): `docs/architecture/grwu-architecture.html`. Both describe Amplify Gen 3; keep them in step with the code.
 - Deploy guide: `docs/DEPLOY.md`. Do not run `deploy -e production`, delete anything, or change IAM without the user's go-ahead.
 
 ## Amplify Gen 3
