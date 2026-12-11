@@ -1,0 +1,66 @@
+/* The parrot mark: it talks (beak) and gives a small hop in rhythm, then rests. */
+.mark {
+  display: block;
+  flex: none;
+  /* The rounded tile: the parrot's body runs off its bottom edge. */
+  clip-path: inset(0 round 23%);
+}
+
+.bird,
+.shadow,
+.jaw,
+.mouth {
+  transform-box: fill-box;
+}
+
+.animated .bird {
+  transform-origin: 50% 100%;
+  animation: parrot-hop 3.6s ease-in-out infinite;
+}
+.animated .shadow {
+  transform-origin: center;
+  animation: parrot-shadow 3.6s ease-in-out infinite;
+}
+.animated .jaw {
+  animation: parrot-jaw 3.6s ease-in-out infinite;
+}
+.animated .mouth {
+  transform-origin: 50% 0%;
+  animation: parrot-mouth 3.6s ease-in-out infinite;
+}
+
+/* Speech rhythm: three syllables, a pause, two more, then rest. */
+@keyframes parrot-jaw {
+  0%, 46%, 62%, 100% { transform: translateY(-22px); }
+  6%, 18%, 30% { transform: translateY(0); }
+  12%, 24%, 38% { transform: translateY(-14px); }
+  52% { transform: translateY(0); }
+  57% { transform: translateY(-16px); }
+}
+@keyframes parrot-mouth {
+  0%, 46%, 62%, 100% { transform: scaleY(0.12); }
+  6%, 18%, 30% { transform: scaleY(1); }
+  12%, 24%, 38% { transform: scaleY(0.45); }
+  52% { transform: scaleY(1); }
+  57% { transform: scaleY(0.4); }
+}
+@keyframes parrot-hop {
+  0%, 40%, 70%, 100% { transform: translateY(0) rotate(0deg); }
+  8% { transform: translateY(-18px) rotate(-3deg); }
+  20% { transform: translateY(-6px) rotate(2deg); }
+  32% { transform: translateY(-14px) rotate(-2deg); }
+  54% { transform: translateY(-10px) rotate(2deg); }
+}
+@keyframes parrot-shadow {
+  0%, 40%, 70%, 100% { transform: scaleX(1); opacity: 1; }
+  8%, 32% { transform: scaleX(0.9); opacity: 0.8; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animated .bird,
+  .animated .shadow,
+  .animated .jaw,
+  .animated .mouth {
+    animation: none;
+  }
+}

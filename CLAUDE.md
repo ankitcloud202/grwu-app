@@ -40,7 +40,7 @@ The brand lives in `branding/`. Read `branding/BRAND.md` before any UI work.
 - Glass surfaces are liquid glass: put `<LiquidGlass />` (`src/components/brand/LiquidGlass.tsx`) as the first child, and give the parent `position: relative; z-index: 0;` and a border-radius. Do not hand-roll `backdrop-filter` glass. Chromium gets edge refraction; Safari and Firefox fall back to blur automatically. Never put `isolation`, `filter`, `opacity < 1` or `mix-blend-mode` on an ancestor of a glass surface: it breaks the backdrop.
 - Headlines: Geist 300 with one word in 500 for emphasis.
 - Voice: a calm coach, never a judge. Short sentences. Name real moments ("board review", "renewal call").
-- The logo mark is `src/components/brand/Logo.tsx`. Reuse it; do not redraw it.
+- The logo mark is the parrot mascot in `src/components/brand/Logo.tsx` (`LogoMark`, animated: the beak talks, the body hops; pass `animated={false}` for a still mark). Reuse it; do not redraw it. `src/app/icon.svg` is the same drawing with token values inlined; change both together. Master image: `branding/mascot/grwu-parrot.png`.
 - `branding/hero.html` is the reference design for the landing hero.
 
 ## Icons
@@ -52,7 +52,7 @@ Use Phosphor Icons only: `@phosphor-icons/react` (https://phosphoricons.com). Do
 - Sizes: 16 in buttons and inline UI, 20 in nav and list rows, 24+ for empty states.
 - Icons inherit `currentColor`. Set color through CSS tokens, not the `color` prop with a hex value.
 - Decorative icons get `aria-hidden="true"`. Icon-only buttons need an `aria-label`.
-- Illustrations are not icons. The landing feature list uses isometric line-art scenes in `src/components/landing/FeatureArt.tsx` (true 30° isometric, Ink outline and hard Ink shadow, white tops, Mist sides, Sky Blue for the one part that matters). New illustrations follow that style; colours come from the `--iso-*` variables in `landing.module.css`.
+- Illustrations are not icons. The landing feature list and use-case cards use isometric pencil-sketch scenes in `src/components/landing/FeatureArt.tsx` (true 30° isometric, Ink outline and hard Ink shadow, white tops, hatched Mist sides, a light turbulence wobble on the lines, Sky Blue for the one part that matters). New illustrations follow that style; colours come from the `--iso-*` variables in `landing.module.css`.
 
 ## Styling
 

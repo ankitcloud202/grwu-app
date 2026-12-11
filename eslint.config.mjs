@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Amplify Gen 3 build output (git-ignored).
+    ".amplify/**",
+    // Vendored Stageshow kit (MIT, see src/components/stageshow/LICENSE).
+    "src/components/stageshow/**",
   ]),
 ]);
 

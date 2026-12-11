@@ -10,6 +10,7 @@
 | `tokens.css` | Colors, fonts, type scale, radius. The only place brand values are defined. |
 | `hero.html` | Landing page hero section. Open it through a local server so `tokens.css` loads. |
 | `BRAND.md` | This guide. |
+| `mascot/grwu-parrot.png` | Master image of the parrot mark (1024 × 1024). |
 
 ## Colors
 
@@ -53,7 +54,7 @@ Both fonts are free on Google Fonts:
 - **Signature background:** a blurred figure in motion, in Sky Blue, Hot Pink and White over navy, with a fine vertical "ribbed glass" texture. It suggests a person speaking or presenting.
 - **Glass surfaces:** nav pill, cards and secondary buttons use white at 14–22% opacity, a 1px white border at 28%, and an 18px backdrop blur.
 - **Shapes:** pills for buttons and nav, 18px radius for cards, 10px for inner panels.
-- **Mark:** four rounded bars like a voice waveform. Two White, one Hot Pink (the tallest), one Sky Blue.
+- **Mark:** the GRWU parrot. Parrots talk, and GRWU is about speaking out loud. Only its face shows: a round white head with a small crest, closed calm eyes, soft pink cheeks and a Hot Pink beak, on a Sky Blue rounded tile. Master image: `mascot/grwu-parrot.png` (made with the ip-as-logo skill; it has the first pink and brown colours, the site uses brand colours). The site uses a vector copy (`src/components/brand/Logo.tsx`) whose beak talks and body hops; motion stops under reduced motion. Its colours are the `--grwu-parrot-*` tokens.
 
 ## Voice
 

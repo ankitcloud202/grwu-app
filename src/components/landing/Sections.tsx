@@ -6,18 +6,16 @@ import {
   ClipboardText,
   Envelope,
   Gauge,
-  Handshake,
   LockSimple,
   Microphone,
-  PhoneCall,
   Plus,
-  Presentation,
   ShareNetwork,
 } from "@phosphor-icons/react/ssr";
 import { LogoMark } from "@/components/brand/Logo";
 import { LiquidGlass } from "@/components/brand/LiquidGlass";
 import { Reveal } from "@/components/home/Reveal";
-import { AudienceArt, DeckArt, FeedbackArt, PrivateArt } from "./FeatureArt";
+import { AudienceArt, CallArt, DeckArt, DryRunArt, FeedbackArt, PresentationArt, PrivateArt } from "./FeatureArt";
+import { FeedbackDemo } from "./FeedbackDemo";
 import { StepsDemo } from "./StepsDemo";
 import styles from "./landing.module.css";
 
@@ -117,19 +115,6 @@ export function HowItWorks() {
 
 /* ---------- Feedback showcase ---------- */
 
-const breakdown = [
-  { label: "Message coverage", value: 90 },
-  { label: "Answers to hard questions", value: 74 },
-  { label: "Delivery", value: 81 },
-  { label: "Timing", value: 88 },
-];
-
-const fixes = [
-  "Lead with the payback number. The CFO asked for it twice.",
-  "Cut slide 7. You spent 4 minutes on it and it is not in your key messages.",
-  "Slow down in the first minute: 182 words per minute, aim for 150.",
-];
-
 export function FeedbackShowcase() {
   return (
     <section className={`${styles.section} ${styles.mist}`} aria-labelledby="feedback-title">
@@ -149,41 +134,9 @@ export function FeedbackShowcase() {
           </ul>
         </div>
 
-        <Reveal className={styles.report}>
-          <div className={styles.reportCard} style={i(0)}>
-            <div className={styles.reportHead}>
-              <span>
-                <b>Q3 board review</b>
-                <span className={styles.muted}> · Run 3</span>
-              </span>
-              <span className={styles.readyPill}>Ready 82</span>
-            </div>
-
-            <ul className={styles.bars} aria-label="Score breakdown">
-              {breakdown.map((b) => (
-                <li key={b.label}>
-                  <span className={styles.barLabel}>{b.label}</span>
-                  <span className={styles.barTrack}>
-                    <span className={styles.barFill} style={{ width: `${b.value}%` }} />
-                  </span>
-                  <span className={styles.barValue}>{b.value}</span>
-                </li>
-              ))}
-            </ul>
-
-            <div className={styles.fixes}>
-              <p className={styles.fixesTitle}>Top 3 fixes</p>
-              <ol>
-                {fixes.map((f, n) => (
-                  <li key={f}>
-                    <span className={`${styles.fixNum} ${n === 0 ? styles.fixFirst : ""}`}>{n + 1}</span>
-                    {f}
-                  </li>
-                ))}
-              </ol>
-            </div>
-          </div>
-        </Reveal>
+        <div className={styles.report}>
+          <FeedbackDemo />
+        </div>
       </div>
     </section>
   );
@@ -193,19 +146,19 @@ export function FeedbackShowcase() {
 
 const useCases = [
   {
-    icon: Presentation,
+    art: PresentationArt,
     title: "Presentations",
     who: "Board, leadership, conference",
     ask: "Why should we fund this now, and not next quarter?",
   },
   {
-    icon: PhoneCall,
+    art: CallArt,
     title: "Customer calls",
     who: "Buyer, user, unhappy customer",
     ask: "Your competitor is 20% cheaper. Why stay?",
   },
   {
-    icon: Handshake,
+    art: DryRunArt,
     title: "Client dry runs",
     who: "The real stakeholders, by role",
     ask: "Walk me through the risk if the launch slips.",
@@ -224,10 +177,10 @@ export function UseCases() {
         </header>
 
         <Reveal as="ul" className={styles.cases}>
-          {useCases.map(({ icon: Icon, title, who, ask }, n) => (
+          {useCases.map(({ art: Art, title, who, ask }, n) => (
             <li key={title} className={styles.case} style={i(n)}>
-              <span className={styles.tile}>
-                <Icon size={20} aria-hidden="true" />
+              <span className={styles.art}>
+                <Art />
               </span>
               <h3 className={styles.h3}>{title}</h3>
               <p className={styles.muted}>{who}</p>

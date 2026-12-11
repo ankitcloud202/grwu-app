@@ -1,0 +1,227 @@
+/* The feedback card story (FeedbackDemo.tsx). The page's Mist section is the ground,
+   so the stage itself is transparent. Kit parts are styled through their tokens. */
+
+.demo :global(.ss-stage) {
+  --ss-font: var(--grwu-font-sans);
+  --ss-mono: var(--grwu-font-mono);
+  --ss-accent: var(--grwu-sky);
+  --ss-text: var(--grwu-slate);
+  --ss-text-strong: var(--grwu-ink);
+  --fd-line: color-mix(in srgb, var(--grwu-slate) 16%, transparent);
+  --fd-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  background: transparent;
+  overflow: hidden;
+  font: 400 14px/1.5 var(--grwu-font-sans);
+  color: var(--grwu-ink);
+}
+
+.card {
+  position: absolute;
+  left: 24px;
+  top: 24px;
+  width: 512px;
+  box-sizing: border-box;
+  padding: 28px;
+  border-radius: var(--grwu-radius-md);
+  background: var(--grwu-white);
+  box-shadow:
+    0 0 0 1px var(--fd-line),
+    0 18px 40px -22px color-mix(in srgb, var(--grwu-ink) 34%, transparent);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 18px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--fd-line);
+}
+.title {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 16px;
+}
+.strong { font-weight: 500; }
+.muted { color: var(--grwu-slate); }
+
+/* The pill: Mist while scoring, Sky Blue once ready. */
+.pill {
+  flex: none;
+  display: inline-grid;
+  align-items: center;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: var(--grwu-radius-pill);
+  background: var(--grwu-mist);
+  color: var(--grwu-slate);
+  font: 500 14px/1 var(--grwu-font-mono);
+  white-space: nowrap;
+  will-change: transform;
+  transition: background-color 0.5s ease, color 0.5s ease;
+}
+.pill[data-ready] {
+  background: var(--grwu-sky);
+  color: var(--grwu-white);
+}
+.pillState {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  justify-content: center;
+  gap: 0.6em;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+/* The old label leaves first; the new one arrives once it has gone. */
+.pillState[data-on] {
+  opacity: 1;
+  transition: opacity 0.3s ease 0.16s;
+}
+/* A stable two-digit slot, so the pill never clips while the score rolls up. */
+.pillScore {
+  display: inline-block;
+  min-width: 2ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.scores {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+}
+.score {
+  display: grid;
+  grid-template-columns: 172px minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 16px;
+}
+.label {
+  color: var(--grwu-slate);
+  white-space: nowrap;
+}
+.track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--grwu-mist);
+  overflow: hidden;
+}
+/* The fill scales from the left, so it stays on the compositor. */
+.fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--grwu-sky);
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 0.9s var(--fd-ease);
+}
+.fill[data-on] { transform: scaleX(var(--v)); }
+.value {
+  justify-self: end;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  font: 500 14px/1 var(--grwu-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.value[data-on] { opacity: 1; }
+
+.fixes {
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid var(--fd-line);
+}
+.fixesTitle {
+  margin: 0 0 14px;
+  font-size: 16px;
+  font-weight: 500;
+}
+.fixList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.fix {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.fixBody { position: relative; }
+/* Placeholder lines drawn in the text's own line boxes (21px lines, 8px bars). */
+.skeleton {
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0 6.5px,
+    var(--grwu-mist) 6.5px 14.5px,
+    transparent 14.5px 21px
+  );
+  transition: opacity 0.4s ease;
+  transition-delay: calc(var(--n) * 160ms);
+}
+.fixText {
+  display: block;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+  transition-delay: calc(var(--n) * 160ms + 120ms);
+}
+.fix[data-in] .skeleton { opacity: 0; }
+.fix[data-in] .fixText { opacity: 1; }
+.num {
+  width: 24px;
+  height: 24px;
+  margin-top: -1px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font: 500 12px/1 var(--grwu-font-mono);
+  background: var(--grwu-mist);
+  color: var(--grwu-ink);
+}
+.num {
+  transition: background-color 0.4s ease, color 0.4s ease;
+}
+.fix[data-in] .num[data-first] {
+  background: var(--grwu-pink);
+  color: var(--grwu-white);
+}
+
+/* Where fix 1 came from: the two moments in the transcript. */
+.evidence {
+  display: block;
+  margin-top: 4px;
+  font: 500 12px/1.3 var(--grwu-font-mono);
+  color: var(--grwu-slate);
+}
+
+/* Compact: the phone column. Labels and values share a line, the track runs under them. */
+.demo :global(.ss-stage[data-layout="compact"]) .card {
+  left: 16px;
+  top: 16px;
+  width: 326px;
+  padding: 20px;
+}
+.demo :global(.ss-stage[data-layout="compact"]) .title { font-size: 15px; }
+.demo :global(.ss-stage[data-layout="compact"]) .score {
+  grid-template-columns: minmax(0, 1fr) 32px;
+  row-gap: 8px;
+}
+.demo :global(.ss-stage[data-layout="compact"]) .track {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+.demo :global(.ss-stage[data-layout="compact"]) .scores { gap: 14px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fill, .value, .skeleton, .fixText, .num, .pill, .pillState { transition: none; }
+}

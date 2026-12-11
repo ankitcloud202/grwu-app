@@ -95,8 +95,8 @@
   border-top: 1px solid color-mix(in srgb, var(--grwu-slate) 22%, transparent);
   min-width: 0;
 }
-/* Isometric illustration panel (FeatureArt.tsx). */
-.features .art {
+/* Isometric illustration panel (FeatureArt.tsx): features and use cases. */
+.art {
   --iso-ink: var(--grwu-ink);
   --iso-rim: var(--grwu-ink);
   --iso-top: var(--grwu-white);

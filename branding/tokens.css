@@ -24,6 +24,12 @@
   --grwu-sky-soft: #CCEAF5;
   --grwu-pink-soft: #F7D7EA;
 
+  /* Mascot: the GRWU parrot (src/components/brand/Logo.tsx, branding/mascot/). Brand colours only. */
+  --grwu-parrot-bg: var(--grwu-sky);          /* tile behind the parrot */
+  --grwu-parrot-shadow: var(--grwu-ink);      /* ground shadow (off the tile in the face crop) */
+  --grwu-parrot-cheek: var(--grwu-pink-soft); /* cheeks */
+  --grwu-parrot-beak: var(--grwu-pink);       /* beak: the one Hot Pink accent */
+
   /* Glass (for cards and the nav pill on top of imagery) */
   --grwu-glass: rgba(252, 255, 255, 0.14);
   --grwu-glass-strong: rgba(252, 255, 255, 0.22);
