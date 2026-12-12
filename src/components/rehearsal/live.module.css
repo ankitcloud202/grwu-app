@@ -277,12 +277,31 @@
   grid-template-rows: minmax(0, 1fr) auto;
   gap: 10px;
 }
+/* The tiles, and under them the caption band (only while captions are on). */
+.audienceArea {
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 10px;
+}
 .audience {
   position: relative;
   min-height: 0;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: 10px;
+}
+/* Two or three people: 16:9 tiles, sized in LiveRehearsal (fitTiles) to fill the space, centred. */
+.audience:not([data-count="1"]) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: center;
+}
+.audience:not([data-count="1"]) > .tile {
+  flex: none;
+  width: var(--tile-w, 48%);
+  aspect-ratio: 16 / 9;
 }
 .side { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .side .tile { aspect-ratio: 4 / 3; }
@@ -300,7 +319,7 @@
   .side .tile:last-child { aspect-ratio: 16 / 9; }
 }
 
-/* The coach tile: the parrot, one calm note, and the numbers once there is enough speech. */
+/* The coach tile: the parrot and one calm note. No live numbers: they distract from the meeting. */
 .coachTile {
   background:
     radial-gradient(110% 90% at 50% 0%, color-mix(in srgb, var(--grwu-pink) 14%, transparent), transparent 60%),
@@ -324,25 +343,7 @@
   color: color-mix(in srgb, var(--grwu-white) 82%, transparent);
 }
 .coachNote svg { flex: none; }
-.coachStats {
-  margin: 0;
-  display: flex;
-  gap: 14px;
-  font: 500 var(--grwu-text-xs) / 1.2 var(--grwu-font-mono);
-  font-variant-numeric: tabular-nums;
-}
-.coachStats div { display: grid; gap: 2px; }
-.coachStats dt { color: color-mix(in srgb, var(--grwu-white) 60%, transparent); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; }
-.coachStats dd { margin: 0; }
-/* A tall coach tile (the column on wide screens) gets larger numbers. */
-@container (min-height: 260px) {
-  .coach { gap: 14px; }
-  .coachNote { font-size: var(--grwu-text-sm); }
-  .coachStats { gap: 24px; }
-  .coachStats dd { font-size: var(--grwu-text-lg); }
-}
 @container (max-height: 150px) {
-  .coachStats { display: none; }
   .coach { gap: 6px; padding-bottom: 30px; }
 }
 @container (max-width: 200px) {
@@ -350,32 +351,44 @@
   .coachNote { font-size: 11px; }
 }
 
-/* Captions, as in a call app: the last lines, over the bottom of the audience. */
+/* Captions: one at a time, in a band of fixed height under the tiles, so nothing jumps when a
+   caption comes and goes. Room for the name and three lines. */
 .captions {
-  position: absolute;
-  left: 50%;
-  bottom: 52px;
-  z-index: 2;
-  transform: translateX(-50%);
-  width: min(720px, calc(100% - 24px));
+  justify-self: center;
+  width: min(820px, 100%);
+  min-height: calc(1.45em * 3 + 34px);
   display: grid;
-  gap: 6px;
-  pointer-events: none;
+  align-content: end;
+  font-size: clamp(0.875rem, 1.5vw, 1.0625rem);
 }
 .captions p {
   margin: 0;
   padding: 8px 14px;
   border-radius: var(--grwu-radius-sm);
-  background: color-mix(in srgb, var(--grwu-ink) 80%, transparent);
-  font-size: clamp(0.875rem, 1.5vw, 1.0625rem);
+  background: var(--grwu-ink-2);
   line-height: 1.45;
   animation: caption-in 0.25s ease-out both;
 }
-.captions b { margin-right: 8px; font-weight: 500; color: var(--grwu-sky-soft); }
-/* A panel on a phone has smaller tiles: keep only the newest line over them. */
-@media (max-width: 899px) {
-  .audience:not([data-count="1"]) .captions p:not(:last-child) { display: none; }
+/* Who speaks, on a small line of its own; then at most three lines of words. A longer caption
+   rolls like live captions: the newest words stay, the start fades out above. */
+.caption { display: grid; gap: 2px; }
+.caption b {
+  font: 500 var(--grwu-text-xs) / 1.3 var(--grwu-font-sans);
+  letter-spacing: 0.02em;
+  color: var(--grwu-sky-soft);
 }
+.captionText {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  max-height: calc(1.45em * 3);
+  overflow: hidden;
+}
+.captionText[data-long] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, black 1.3em);
+  mask-image: linear-gradient(to bottom, transparent, black 1.3em);
+}
+
 @keyframes caption-in { from { opacity: 0; transform: translateY(4px); } }
 
 .saving {

@@ -5,7 +5,7 @@
 */
 export const COACH_NAME = "Kiko";
 
-/* Filler words. The live coach counts them as you speak; the feedback uses the same list. */
+/* Filler words, counted in the feedback (src/lib/server/sessions.ts). The live coach shows no numbers. */
 export const FILLERS = /\b(um+|uh+|erm+|ah+|like|you know|sort of|kind of|basically|actually|literally)\b/gi;
 
 export const countWords = (text: string) => text.split(/\s+/).filter(Boolean).length;

@@ -19,7 +19,7 @@ import { useProfile } from "@/components/auth/UserMenu";
 import { backend, rows } from "@/lib/backend";
 import { api, parsePlan, REHEARSAL_COLS, type Plan, type Rehearsal } from "@/lib/data";
 import { MicCapture, PcmPlayer, toBase64 } from "@/lib/audio";
-import { COACH_NAME, countFillers, countWords } from "@/lib/coach";
+import { COACH_NAME } from "@/lib/coach";
 import { audienceOf } from "@/lib/panel";
 import styles from "./live.module.css";
 
@@ -36,13 +36,10 @@ import styles from "./live.module.css";
 type Line = { role: "user" | "persona"; text: string; at: number; speaker?: string };
 type Point = { x: number; y: number };
 type Phase = "lobby" | "connecting" | "live" | "ending" | "error";
-type Stats = { userSec: number; personaSec: number; floorSec: number };
 
 const TALK_LEVEL = 0.06; // mic peak that counts as speech
-const CHUNK_SEC = 0.1; // the mic sends 100 ms chunks (src/lib/audio.ts)
 const CAPTION_SEC = 14; // a caption stays up this long
 const END_WAIT_MS = 25_000; // after End, wait this long for the agent's "ended", then go on anyway
-const NO_STATS: Stats = { userSec: 0, personaSec: 0, floorSec: 0 };
 
 const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 const initials = (name: string) =>
@@ -62,14 +59,13 @@ function towards(a?: Point, b?: Point): Point | null {
   return d < 1 ? null : { x: dx / d, y: dy / d };
 }
 
-/* One calm line from the coach. Pace and fillers use the same rules as the feedback. */
-function coachNote(phase: Phase, s: Stats, words: number, fillers: number, audience: string) {
+/*
+  The coach only says what it is doing. It gives no live numbers or tips: they pull attention
+  away from the people in the meeting. Everything goes into the feedback afterwards.
+*/
+function coachNote(phase: Phase) {
   if (phase === "connecting") return "Getting ready to take notes.";
   if (phase === "ending") return "Writing your feedback.";
-  const minutes = s.userSec / 60;
-  if (s.floorSec >= 75) return `Pause and check in with ${audience}.`;
-  if (s.userSec >= 20 && words / minutes > 170) return "A touch fast. Let each point land.";
-  if (s.userSec >= 60 && fillers / minutes > 6) return "Try a short pause instead of a filler.";
   return "Listening and taking notes.";
 }
 
@@ -137,19 +133,13 @@ export function LiveRehearsal() {
   const [micLevel, setMicLevel] = useState(0);
   const [camera, setCamera] = useState<MediaStream | null>(null);
   const [cameraNote, setCameraNote] = useState<string>();
-  const [stats, setStats] = useState<Stats>(NO_STATS);
 
   const ws = useRef<WebSocket | null>(null);
   const mic = useRef<MicCapture | null>(null);
   const player = useRef<PcmPlayer | null>(null);
   const sessionId = useRef<string | null>(null);
   const endTimer = useRef(0);
-  // Counted in the audio callbacks, copied to state once a second.
   const clock = useRef(0);
-  const userSec = useRef(0);
-  const personaSec = useRef(0);
-  // Seconds you have spoken since the audience last spoke.
-  const floorSec = useRef(0);
 
   useEffect(() => {
     (async () => {
@@ -167,7 +157,6 @@ export function LiveRehearsal() {
     const t = window.setInterval(() => {
       clock.current += 1;
       setSeconds(clock.current);
-      setStats({ userSec: userSec.current, personaSec: personaSec.current, floorSec: floorSec.current });
     }, 1000);
     return () => window.clearInterval(t);
   }, [phase]);
@@ -183,9 +172,6 @@ export function LiveRehearsal() {
       window.clearTimeout(endTimer.current);
       sessionId.current = null;
       clock.current = 0;
-      userSec.current = 0;
-      personaSec.current = 0;
-      floorSec.current = 0;
       setPhase("lobby");
       setError(undefined);
       setLines([]);
@@ -194,7 +180,6 @@ export function LiveRehearsal() {
       setSpeaker(null);
       setMicLevel(0);
       setCamera(null);
-      setStats(NO_STATS);
     },
     [],
   );
@@ -220,6 +205,36 @@ export function LiveRehearsal() {
     return () => ro.disconnect();
   }, []);
 
+  // With two or three people, size their tiles like a call app's gallery: 16:9 tiles in the grid
+  // that makes them largest in the space there is (three on a wide screen: two up, one below).
+  const audienceBox = useRef<HTMLDivElement | null>(null);
+  const fitTiles = useCallback(() => {
+    const el = audienceBox.current;
+    if (!el) return;
+    const n = Number(el.dataset.count) || 1;
+    if (n < 2) {
+      el.style.removeProperty("--tile-w");
+      return;
+    }
+    const gap = parseFloat(getComputedStyle(el).columnGap) || 12;
+    const { width, height } = el.getBoundingClientRect();
+    let best = 0;
+    for (let cols = 1; cols <= n; cols++) {
+      const rows = Math.ceil(n / cols);
+      best = Math.max(best, Math.min((width - (cols - 1) * gap) / cols, ((height - (rows - 1) * gap) / rows) * (16 / 9)));
+    }
+    el.style.setProperty("--tile-w", `${Math.floor(best)}px`);
+  }, []);
+  const fitAudience = useCallback(
+    (el: HTMLDivElement | null) => {
+      audienceBox.current = el;
+      if (!el) return;
+      const ro = new ResizeObserver(fitTiles);
+      ro.observe(el);
+      return () => ro.disconnect();
+    },
+    [fitTiles],
+  );
   async function cleanup() {
     await mic.current?.stop();
     await player.current?.close();
@@ -253,11 +268,7 @@ export function LiveRehearsal() {
     setError(undefined);
     setLines([]);
     setSeconds(0);
-    setStats(NO_STATS);
     clock.current = 0;
-    userSec.current = 0;
-    personaSec.current = 0;
-    floorSec.current = 0;
     setPhase("connecting");
     try {
       player.current = new PcmPlayer();
@@ -268,10 +279,6 @@ export function LiveRehearsal() {
       mic.current = new MicCapture();
       await mic.current.start((pcm, level) => {
         setMicLevel(level);
-        if (level > TALK_LEVEL) {
-          userSec.current += CHUNK_SEC;
-          floorSec.current += CHUNK_SEC;
-        }
         const socket = ws.current;
         if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "audio", data: toBase64(pcm) }));
       });
@@ -288,9 +295,6 @@ export function LiveRehearsal() {
         else if (msg.type === "audio") {
           // An agent from before panels sends no speaker: that is the persona, p1.
           player.current?.play(msg.data, msg.speaker || "p1");
-          // Base64 of 16-bit samples at 24 kHz.
-          personaSec.current += (msg.data.length * 3) / 4 / 2 / 24000;
-          floorSec.current = 0;
         } else if (msg.type === "bargein") player.current?.stop();
         else if (msg.type === "transcript")
           setLines((l) => [...l, { role: msg.role, text: msg.text, at: clock.current, speaker: msg.speaker || "p1" }]);
@@ -347,23 +351,16 @@ export function LiveRehearsal() {
   }
 
   const audience = audienceOf(plan);
+  // The plan can arrive after the room is drawn: refit when the number of people changes.
+  useEffect(() => fitTiles(), [fitTiles, audience.length]);
   const nameOf = (id?: string) => audience.find((p) => p.id === id)?.name ?? audience[0].name;
-  const audienceName = audience.length > 1 ? "the room" : audience[0].name;
   const me = profile?.name?.trim() || profile?.email?.split("@")[0] || "You";
   const inCall = phase === "connecting" || phase === "live" || phase === "ending";
   const userTalking = phase === "live" && !muted && micLevel > TALK_LEVEL;
 
-  const userText = lines
-    .filter((l) => l.role === "user")
-    .map((l) => l.text)
-    .join(" ");
-  const words = countWords(userText);
-  const fillers = countFillers(userText);
-  const pace = stats.userSec >= 20 ? Math.round(words / (stats.userSec / 60)) : null;
-  const talked = stats.userSec + stats.personaSec;
-  const share = talked > 0 ? Math.round((stats.userSec / talked) * 100) : null;
-  const note = coachNote(phase, stats, words, fillers, audienceName);
-  const shown = captions ? lines.filter((l) => seconds - l.at < CAPTION_SEC).slice(-2) : [];
+  const note = coachNote(phase);
+  // One caption at a time, the newest. A long one rolls: live.module.css keeps its last lines.
+  const shown = captions ? lines.filter((l) => seconds - l.at < CAPTION_SEC).slice(-1) : [];
   const gaze = phase === "live" ? towards(centers.coach, centers[speaker ?? "you"]) : null;
 
   const selfMedia = camera ? (
@@ -473,23 +470,30 @@ export function LiveRehearsal() {
         </main>
       ) : (
         <main className={styles.stage} ref={watchStage}>
-          <div className={styles.audience} data-count={audience.length}>
-            {audience.map((p) => (
-              <Tile key={p.id} tileId={p.id} label={p.name} detail={p.role} speaking={phase === "live" && speaker === p.id}>
-                <span className={styles.avatar} data-tone="sky" data-waiting={phase === "connecting" || undefined}>
-                  {initials(p.name)}
-                </span>
-                {phase === "connecting" && <span className={styles.tileStatus}>Joining…</span>}
-              </Tile>
-            ))}
-            <div className={styles.captions} aria-live="polite">
-              {shown.map((l, i) => (
-                <p key={`${l.at}-${i}`}>
-                  <b>{l.role === "user" ? me : nameOf(l.speaker)}</b>
-                  {l.text}
-                </p>
+          {/* Tiles above; with captions on, a band of its own below, as in Meet: captions never cover a tile. */}
+          <div className={styles.audienceArea}>
+            <div className={styles.audience} data-count={audience.length} ref={fitAudience}>
+              {audience.map((p) => (
+                <Tile key={p.id} tileId={p.id} label={p.name} detail={p.role} speaking={phase === "live" && speaker === p.id}>
+                  <span className={styles.avatar} data-tone="sky" data-waiting={phase === "connecting" || undefined}>
+                    {initials(p.name)}
+                  </span>
+                  {phase === "connecting" && <span className={styles.tileStatus}>Joining…</span>}
+                </Tile>
               ))}
             </div>
+            {captions && (
+              <div className={styles.captions} aria-live="polite">
+                {shown.map((l, i) => (
+                  <p key={`${l.at}-${i}`} className={styles.caption}>
+                    <b>{l.role === "user" ? me : nameOf(l.speaker)}</b>
+                    <span className={styles.captionText} data-long={l.text.length > 150 || undefined}>
+                      <span>{l.text}</span>
+                    </span>
+                  </p>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className={styles.side}>
@@ -500,24 +504,6 @@ export function LiveRehearsal() {
                   <NotePencil size={14} aria-hidden="true" />
                   {note}
                 </p>
-                {pace !== null && (
-                  <dl className={styles.coachStats}>
-                    <div>
-                      <dt>Pace</dt>
-                      <dd>{pace}</dd>
-                    </div>
-                    <div>
-                      <dt>Fillers</dt>
-                      <dd>{fillers}</dd>
-                    </div>
-                    {share !== null && (
-                      <div>
-                        <dt>You</dt>
-                        <dd>{share}%</dd>
-                      </div>
-                    )}
-                  </dl>
-                )}
               </div>
             </Tile>
             <Tile tileId="you" label={`${me} (You)`} muted={muted} speaking={userTalking}>
