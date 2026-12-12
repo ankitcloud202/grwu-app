@@ -7,7 +7,8 @@ cd "$(dirname "$0")/.."
 rm -rf dist/build dist/agent.zip
 mkdir -p dist/build
 
-uv export --no-dev --no-hashes --format requirements-txt > dist/requirements.txt
+# -o and --color never: a redirect can carry colour codes (uv colours output for AI agents and some terminals).
+uv export --no-dev --no-hashes --format requirements-txt --color never -o dist/requirements.txt
 uv pip install \
   --python-platform aarch64-manylinux2014 \
   --python-version 3.13 \
