@@ -27,7 +27,7 @@ export function proxy(request: NextRequest) {
 
   const signedIn = hasSession(request);
   if (AUTH_PATHS.has(pathname)) {
-    // The email verification link returns to /sign-up?verified=1, signed in, to name the team.
+    // The email verification link returns to /sign-up?verified=1, signed in, to finish sign-up.
     const verifying = pathname === "/sign-up" && request.nextUrl.searchParams.has("verified");
     return signedIn && !verifying ? NextResponse.redirect(new URL(AFTER_SIGN_IN, request.url)) : NextResponse.next();
   }

@@ -210,7 +210,7 @@ export function Teams() {
           <h2 id="teams-title" className={styles.h2}>
             One owner. A whole team, <em>ready</em>.
           </h2>
-          <p className={styles.lead}>Sign up, name your team, and invite colleagues by email. Everyone rehearses their own big moments.</p>
+          <p className={styles.lead}>Sign up and your team is ready. Invite colleagues with a link. Everyone rehearses their own big moments.</p>
           <ul className={styles.points}>
             <li>
               <Envelope size={20} aria-hidden="true" />

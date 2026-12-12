@@ -3,14 +3,19 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, EnvelopeSimple, LockSimple, User, UsersThree } from "@phosphor-icons/react";
+import { Check, EnvelopeSimple, LockSimple, User } from "@phosphor-icons/react";
 import { authErrorMessage } from "@/lib/auth-errors";
 import { backend, currentUser } from "@/lib/backend";
 import { api, clearPendingInvite, pendingInvite } from "@/lib/data";
 import { PasswordField, SubmitButton, TextField } from "./fields";
 import styles from "./form.module.css";
 
-const steps = ["Your account", "Verify email", "Your team"] as const;
+/*
+  Two steps: the account, then the email link. No team naming: the server makes a team named
+  after the user ("Alex's team", src/lib/server/team.ts) the first time it is needed, and the
+  owner can rename it on the Team page.
+*/
+const steps = ["Your account", "Verify email"] as const;
 const AFTER_SIGN_UP = "/dashboard";
 
 // The backend asks for 8+ characters; the other rules help people pick a strong password.
@@ -31,12 +36,11 @@ export function SignUpForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [agreed, setAgreed] = useState(false);
-  const [team, setTeam] = useState("");
   const [resent, setResent] = useState(false);
   // Back from the email link in another browser: verified, but not signed in here.
   const [verifiedElsewhere, setVerifiedElsewhere] = useState(false);
 
-  // Signed up from an invite link: join that team and skip naming a team.
+  // Signed up from an invite link: join that team instead of starting your own.
   async function joinInvitedTeam() {
     const token = pendingInvite();
     if (!token) return false;
@@ -54,7 +58,7 @@ export function SignUpForm() {
 
   /*
     The verification link comes back to /sign-up?verified=1, signed in. Join the invited team,
-    or go on to name the team. Read the URL after hydration: the page is prerendered.
+    or go to the dashboard. Read the URL after hydration: the page is prerendered.
   */
   useEffect(() => {
     if (!new URLSearchParams(window.location.search).has("verified")) return;
@@ -68,7 +72,7 @@ export function SignUpForm() {
         return;
       }
       if (await joinInvitedTeam()) return;
-      if (live) setStep(2);
+      if (live) router.replace(AFTER_SIGN_UP);
     })();
     return () => {
       live = false;
@@ -124,7 +128,7 @@ export function SignUpForm() {
         return;
       }
       if (await joinInvitedTeam()) return;
-      setStep(2);
+      router.replace(AFTER_SIGN_UP);
     } finally {
       setBusy(false);
     }
@@ -139,22 +143,6 @@ export function SignUpForm() {
     if (resendError) return setError(authErrorMessage(resendError));
     setResent(true);
   }
-
-  async function submitTeam(e: FormEvent) {
-    e.preventDefault();
-    setError(undefined);
-    if (!team.trim()) return setError("Give your team a name. You can change it later.");
-    setBusy(true);
-    try {
-      await api("/api/team", { method: "PATCH", body: { name: team.trim() } });
-      router.replace(AFTER_SIGN_UP);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save the team name.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
 
   return (
     <>
@@ -280,12 +268,12 @@ export function SignUpForm() {
             </h1>
             <p className={styles.sub} aria-live="polite">
               {verifiedElsewhere
-                ? "Sign in, then name your team and invite your colleagues."
+                ? "Sign in to get started. Your team is ready, and you can invite colleagues at any time."
                 : <>We sent a link to <strong>{email || "your email"}</strong>. Open it to verify your email and continue. It can take a minute.</>}
             </p>
           </div>
           {verifiedElsewhere ? (
-            <Link className={styles.primary} href="/sign-in?next=/team">
+            <Link className={styles.primary} href="/sign-in?next=/dashboard">
               Sign in
             </Link>
           ) : (
@@ -312,41 +300,6 @@ export function SignUpForm() {
               {error}
             </p>
           )}
-        </>
-      )}
-
-      {step === 2 && (
-        <>
-          <div className={styles.head}>
-            <h1 className={styles.title}>
-              Name your <em>team</em>.
-            </h1>
-            <p className={styles.sub}>
-              You are the team owner. After this, you can invite colleagues by email.
-            </p>
-          </div>
-
-          <form className={styles.form} onSubmit={submitTeam} noValidate>
-            <TextField
-              id="signup-team"
-              name="team"
-              label="Team name"
-              placeholder="Acme sales team"
-              autoComplete="organization"
-              icon={<UsersThree size={20} aria-hidden="true" />}
-              value={team}
-              onChange={(e) => setTeam(e.target.value)}
-              required
-            />
-
-            {error && (
-              <p className={styles.error} role="alert">
-                {error}
-              </p>
-            )}
-
-            <SubmitButton busy={busy}>{busy ? "Setting up" : "Create team"}</SubmitButton>
-          </form>
         </>
       )}
     </>
