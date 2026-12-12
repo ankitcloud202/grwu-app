@@ -14,6 +14,11 @@ type LogoMarkProps = {
   variant?: "onDark" | "onLight";
   /** Talk, hop and follow the mouse with its eyes. Defaults to true. Stops for reduced motion. */
   animated?: boolean;
+  /**
+   * Where the eyes look, as a direction (x and y from -1 to 1), instead of following the mouse.
+   * null looks straight ahead. The live rehearsal uses it so the coach watches whoever speaks.
+   */
+  gaze?: { x: number; y: number } | null;
 };
 
 /*
@@ -23,14 +28,24 @@ type LogoMarkProps = {
   anywhere on the page (fine pointers only). Colours: branding/tokens.css.
   The viewBox crops the 1024 px master to the face, like an app icon: the body runs off the bottom.
 */
-export function LogoMark({ size = 32, className, variant = "onDark", animated = true }: LogoMarkProps) {
+export function LogoMark({ size = 32, className, variant = "onDark", animated = true, gaze }: LogoMarkProps) {
   const eyes = useRef<SVGGElement>(null);
+  const steered = gaze !== undefined;
+  const gx = gaze?.x ?? 0;
+  const gy = gaze?.y ?? 0;
+
+  // Steered eyes: look in the given direction.
+  useEffect(() => {
+    const el = eyes.current;
+    if (!el || !steered) return;
+    el.style.transform = gx || gy ? `translate(${gx * EYE_REACH_X}px, ${gy * EYE_REACH_Y}px)` : "";
+  }, [steered, gx, gy]);
 
   // The eyes look toward the pointer: offset by direction, eased by distance (a mouse far away
   // gets the full reach). One rAF per frame at most; back to centre when the pointer leaves.
   useEffect(() => {
     const el = eyes.current;
-    if (!animated || !el) return;
+    if (!animated || steered || !el) return;
     if (!window.matchMedia("(pointer: fine)").matches) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let frame = 0;
@@ -61,7 +76,7 @@ export function LogoMark({ size = 32, className, variant = "onDark", animated = 
       window.removeEventListener("pointermove", move);
       document.documentElement.removeEventListener("pointerleave", reset);
     };
-  }, [animated]);
+  }, [animated, steered]);
 
   return (
     <svg

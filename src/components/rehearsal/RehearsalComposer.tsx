@@ -3,9 +3,11 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
+  ArrowClockwise,
   ArrowCounterClockwise,
+  ArrowRight,
   ArrowUp,
-  CircleNotch,
+  Check,
   Handshake,
   Paperclip,
   PhoneCall,
@@ -15,21 +17,25 @@ import {
 import { LogoMark } from "@/components/brand/Logo";
 import { api } from "@/lib/data";
 import styles from "@/components/app/app.module.css";
-import { IntakeQuestions, type Answer, type Question } from "./IntakeQuestions";
+import { IntakeQuestions, SKIPPED, type Answer, type Question } from "./IntakeQuestions";
 import local from "./composer.module.css";
 
 /*
-  New rehearsal, chat style. The user describes the meeting in their own words. Claude either
-  builds the brief at once, or asks a few questions as a form (POST /api/rehearsals/intake),
-  at most two rounds. Then the persona is built (POST /api/rehearsals/:id/plan) and the page
-  opens the rehearsal. The chips set the meeting type and start the sentence; the row in the
-  box holds the deck, difficulty and length.
+  New rehearsal, chat style.
+  1. The user describes the meeting in their own words. The chips start the sentence.
+  2. Claude asks what is missing, one question at a time (POST /api/rehearsals/intake), at most
+     two rounds, or says it is ready and returns the brief.
+  3. With no slides or notes attached, the page asks for them once: under the questions, or
+     with the brief. Then it saves the rehearsal (POST /api/rehearsals), builds the persona
+     (POST /api/rehearsals/:id/plan) and opens the rehearsal.
+  After the first message the box docks at the bottom, like a chat app. Type there to answer in
+  your own words or change the brief. The attach button is always in the box.
 */
 
 const TYPES = [
-  { id: "PRESENTATION", label: "Prep me for a presentation", icon: Presentation, starter: "I'm presenting to " },
-  { id: "CUSTOMER_CALL", label: "Prep me for a customer call", icon: PhoneCall, starter: "I have a call with " },
-  { id: "CLIENT_DRY_RUN", label: "Prep me for a client dry run", icon: Handshake, starter: "Dry run with " },
+  { id: "PRESENTATION", label: "Prep me for a presentation", short: "Presentation", icon: Presentation, starter: "I'm presenting to " },
+  { id: "CUSTOMER_CALL", label: "Prep me for a customer call", short: "Customer call", icon: PhoneCall, starter: "I have a call with " },
+  { id: "CLIENT_DRY_RUN", label: "Prep me for a client dry run", short: "Client dry run", icon: Handshake, starter: "Dry run with " },
 ] as const;
 type TypeId = (typeof TYPES)[number]["id"];
 
@@ -41,57 +47,132 @@ const LEVELS = [
 
 const LENGTHS = [15, 30, 45, 60];
 const MAX_BYTES = 20 * 1024 * 1024;
+const FILE_TYPES = /\.(pdf|pptx|docx|txt|md)$/i;
+const ACCEPT = [
+  ".pdf",
+  ".pptx",
+  ".docx",
+  ".txt",
+  ".md",
+  "application/pdf",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "text/plain",
+  "text/markdown",
+].join(",");
+
+type Brief = {
+  title: string;
+  type: TypeId;
+  audienceRole: string;
+  concern: string;
+  goal: string;
+  keyMessages: string[];
+};
 
 type Turn =
-  | { role: "user"; text: string }
-  | { role: "ask"; intro: string; questions: Question[] }
-  | { role: "answers"; items: Answer[] };
+  | { role: "user"; text: string; file?: string }
+  | { role: "ask"; intro: string; questions: Question[]; nudge: boolean }
+  | { role: "answers"; items: Answer[]; file?: string }
+  | { role: "ready"; brief: Brief; updated?: boolean };
 
 type IntakeReply =
   | { status: "ask"; round: number; intro: string; questions: Question[] }
-  | { status: "created"; id: string };
+  | { status: "ready"; brief: Brief };
+
+function Avatar({ animated = false }: { animated?: boolean }) {
+  return (
+    <span className={local.avatar}>
+      <LogoMark size={30} variant="onLight" animated={animated} />
+    </span>
+  );
+}
+
+function FileTag({ name }: { name: string }) {
+  return (
+    <span className={local.fileTag}>
+      <Paperclip size={14} aria-hidden="true" />
+      <span>{name}</span>
+    </span>
+  );
+}
 
 export function RehearsalComposer() {
   const router = useRouter();
   const box = useRef<HTMLTextAreaElement>(null);
-  const end = useRef<HTMLDivElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const dock = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");
   const [type, setType] = useState<TypeId | null>(null);
   const [difficulty, setDifficulty] = useState(3);
   const [timeSlot, setTimeSlot] = useState(30);
+  // A chosen file waits here until the next step uploads it.
   const [file, setFile] = useState<File | null>(null);
   const [step, setStep] = useState<string>();
   const [error, setError] = useState<string>();
-
-  // The conversation so far. Empty until the first message is sent.
+  const [notice, setNotice] = useState<string>();
   const [turns, setTurns] = useState<Turn[]>([]);
-  const [description, setDescription] = useState("");
-  const [answers, setAnswers] = useState<Answer[]>([]);
-  const [round, setRound] = useState(0);
+  const [saved, setSaved] = useState(false);
+  const [dockHeight, setDockHeight] = useState(0);
+
+  // What the async steps read when they run (state in their closures can be stale).
+  const desc = useRef("");
+  const hint = useRef<TypeId | null>(null);
+  const answers = useRef<Answer[]>([]);
+  const round = useRef(0);
   const deckKey = useRef<string | undefined>(undefined);
+  const pendingFile = useRef<File | null>(null);
+  const settings = useRef({ difficulty, timeSlot });
+  // Slides or notes were asked for once already (under the questions, or with the brief).
+  const nudged = useRef(false);
   // The rehearsal, once saved: a retry then only builds the persona again, never a second rehearsal.
   const createdId = useRef<string | undefined>(undefined);
-  // The last intake call, so "Try again" repeats exactly that step.
-  const lastCall = useRef<{ desc: string; sofar: Answer[]; atRound: number; finish: boolean } | null>(null);
+  // The last network step, so "Try again" repeats exactly that.
+  const lastStep = useRef<(() => Promise<void>) | null>(null);
+
   const busy = !!step;
   const started = turns.length > 0;
+  const last = turns[turns.length - 1];
+  // The card waiting for an answer, if any.
+  const pending = !busy && !error && (last?.role === "ask" || last?.role === "ready") ? last : undefined;
+
+  useEffect(() => {
+    settings.current = { difficulty, timeSlot };
+  }, [difficulty, timeSlot]);
+
+  useEffect(() => {
+    pendingFile.current = file;
+  }, [file]);
 
   // The box grows with the text, up to a limit, then scrolls.
   useEffect(() => {
     const el = box.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 320)}px`;
-  }, [text]);
+    el.style.height = `${Math.min(el.scrollHeight, started ? 200 : 320)}px`;
+  }, [text, started]);
+
+  // The docked box covers the bottom of the page, so the thread keeps that much room free.
+  useEffect(() => {
+    const el = dock.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setDockHeight(el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [started]);
 
   // Keep the newest part of the conversation in view.
   useEffect(() => {
-    if (started) end.current?.scrollIntoView({ block: "end", behavior: "smooth" });
-  }, [turns, step, started]);
+    if (!started) return;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: calm ? "auto" : "smooth" });
+  }, [turns, step, error, started, dockHeight]);
 
   function pickType(id: TypeId, starter: string) {
     setType(id);
-    if (!text.trim()) setText(starter);
+    // Swap the starter while the box holds nothing more than another chip's starter.
+    const now = text.trim();
+    if (!now || TYPES.some((t) => t.starter.trim() === now)) setText(starter);
     requestAnimationFrame(() => {
       const el = box.current;
       if (!el) return;
@@ -101,11 +182,17 @@ export function RehearsalComposer() {
   }
 
   function onFile(f: File | null) {
-    setError(undefined);
-    if (!f) return setFile(null);
-    if (!/\.(pdf|pptx)$/i.test(f.name)) return setError("Attach a PDF or PPTX deck.");
-    if (f.size > MAX_BYTES) return setError("The deck must be 20 MB or smaller.");
+    setNotice(undefined);
+    // Clear the input so the same file can be picked again after removing it.
+    if (picker.current) picker.current.value = "";
+    if (!f) return;
+    if (!FILE_TYPES.test(f.name)) return setNotice("Attach a PDF, PPTX, DOCX, TXT or MD file.");
+    if (f.size > MAX_BYTES) return setNotice("The file must be 20 MB or smaller.");
     setFile(f);
+  }
+
+  function openPicker() {
+    picker.current?.click();
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
@@ -116,111 +203,225 @@ export function RehearsalComposer() {
     }
   }
 
-  /* One intake step. Claude asks again, or the rehearsal is saved and the persona built. */
-  async function runIntake(desc: string, sofar: Answer[], atRound: number, finish = false) {
-    setError(undefined);
-    lastCall.current = { desc, sofar, atRound, finish };
-    try {
-      if (createdId.current) return await buildPersona(createdId.current);
-      setStep(atRound === 0 && !finish ? "Reading your brief" : "Thinking it through");
-      const reply = await api<IntakeReply>("/api/rehearsals/intake", {
-        body: {
-          description: desc,
-          type: type ?? undefined,
-          answers: sofar,
-          round: atRound,
-          finish,
-          difficulty,
-          timeSlotMin: timeSlot,
-          deckKey: deckKey.current,
-        },
-      });
+  /* ---------- Network steps ---------- */
 
-      if (reply.status === "ask") {
-        setRound(reply.round);
-        setTurns((t) => [...t, { role: "ask", intro: reply.intro, questions: reply.questions }]);
-        setStep(undefined);
-        return;
-      }
-
-      createdId.current = reply.id;
-      await buildPersona(reply.id);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
-      setStep(undefined);
-    }
+  function fail(err: unknown, fallback: string) {
+    setError(err instanceof Error ? err.message : fallback);
+    setStep(undefined);
   }
 
-  async function buildPersona(id: string) {
-    setStep("Claude is preparing your audience");
-    // The plan can take close to a minute. If this call is cut off, the plan still saves and
-    // the rehearsal page waits for it.
-    await api(`/api/rehearsals/${id}/plan`, { method: "POST" }).catch((err: Error) => {
-      if (!/longer than usual/.test(err.message)) throw err;
-    });
-    router.push(`/rehearsals/${id}`);
+  function perform(action: () => Promise<void>) {
+    lastStep.current = action;
+    setError(undefined);
+    setNotice(undefined);
+    void action();
   }
 
   function retry() {
-    const c = lastCall.current;
-    if (c) void runIntake(c.desc, c.sofar, c.atRound, c.finish);
+    if (lastStep.current) perform(lastStep.current);
   }
 
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    if (busy) return;
-    setError(undefined);
-    const desc = text.trim();
-    if (desc.length < 12) return setError("Tell us a little about the meeting first.");
+  /** Uploads the chosen file, if any. False when the upload failed (the error is shown). */
+  async function uploadFile(): Promise<boolean> {
+    const f = pendingFile.current;
+    if (!f) return true;
+    setStep(`Uploading ${f.name}`);
     try {
-      if (file && !deckKey.current) {
-        setStep("Uploading your deck");
-        const upload = await api<{ key: string; url: string; contentType: string }>("/api/decks", {
-          body: { fileName: file.name },
-        });
-        const put = await fetch(upload.url, { method: "PUT", body: file, headers: { "content-type": upload.contentType } });
-        if (!put.ok) throw new Error("We could not upload your deck. Try again.");
-        deckKey.current = upload.key;
-      }
+      const upload = await api<{ key: string; url: string; contentType: string }>("/api/decks", {
+        body: { fileName: f.name },
+      });
+      const put = await fetch(upload.url, { method: "PUT", body: f, headers: { "content-type": upload.contentType } });
+      if (!put.ok) throw new Error(`We could not upload ${f.name}. Try again.`);
+      deckKey.current = upload.key;
+      pendingFile.current = null;
+      setFile(null);
+      return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "We could not upload your deck. Try again.");
+      fail(err, "We could not upload your file. Try again.");
+      return false;
+    }
+  }
+
+  /*
+    One intake step: Claude asks again, or returns the brief. review: the user changed the brief,
+    so show the new one before building.
+  */
+  async function intakeStep(finish = false, review = false) {
+    if (!(await uploadFile())) return;
+    setStep(answers.current.length === 0 && !finish ? "Reading your brief" : "Thinking it through");
+    const reply = await api<IntakeReply>("/api/rehearsals/intake", {
+      body: {
+        description: desc.current,
+        type: hint.current ?? undefined,
+        answers: answers.current,
+        round: round.current,
+        finish,
+        deckKey: deckKey.current,
+      },
+    }).catch((err: unknown) => {
+      fail(err, "Something went wrong. Try again.");
+      return null;
+    });
+    if (!reply) return;
+
+    if (reply.status === "ask") {
+      round.current = reply.round;
+      const nudge = !deckKey.current && !nudged.current;
+      if (nudge) nudged.current = true;
+      setTurns((t) => [...t, { role: "ask", intro: reply.intro, questions: reply.questions, nudge }]);
       setStep(undefined);
       return;
     }
-    setDescription(desc);
-    setTurns([{ role: "user", text: desc }]);
-    await runIntake(desc, [], 0);
+
+    // Ready. Without slides or notes, show the brief and ask for them once; otherwise go on.
+    if (!review && (deckKey.current || nudged.current)) return createStep(reply.brief);
+    nudged.current = true;
+    setTurns((t) => [...t, { role: "ready", brief: reply.brief, updated: review }]);
+    setStep(undefined);
+  }
+
+  async function createStep(brief: Brief) {
+    if (!createdId.current) {
+      if (!(await uploadFile())) return;
+      setStep("Saving your rehearsal");
+      const made = await api<{ id: string }>("/api/rehearsals", {
+        body: {
+          ...brief,
+          difficulty: settings.current.difficulty,
+          timeSlotMin: settings.current.timeSlot,
+          deckKey: deckKey.current,
+        },
+      }).catch((err: unknown) => {
+        fail(err, "We could not save your rehearsal. Try again.");
+        return null;
+      });
+      if (!made) return;
+      createdId.current = made.id;
+      setSaved(true);
+    }
+    const id = createdId.current;
+    setStep("Claude is preparing your audience");
+    try {
+      // The plan can take close to a minute. If this call is cut off, the plan still saves and
+      // the rehearsal page waits for it.
+      await api(`/api/rehearsals/${id}/plan`, { method: "POST" }).catch((err: Error) => {
+        if (!/longer than usual/.test(err.message)) throw err;
+      });
+      router.push(`/rehearsals/${id}`);
+    } catch (err) {
+      fail(err, "We could not build your audience. Try again.");
+    }
+  }
+
+  /* ---------- What the user does ---------- */
+
+  function begin(e: FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    const d = text.trim();
+    if (d.length < 12) return setNotice("Tell us a little about the meeting first.");
+    desc.current = d;
+    hint.current = type;
+    answers.current = [];
+    round.current = 0;
+    setText("");
+    setTurns([{ role: "user", text: d, file: file?.name }]);
+    perform(() => intakeStep());
+  }
+
+  function send(e: FormEvent) {
+    e.preventDefault();
+    if (busy || saved) return;
+    const msg = text.trim();
+    if (!msg && !file) return;
+    const card = pending;
+    setText("");
+    setTurns((t) => [...t, { role: "user", text: msg, file: file?.name }]);
+    // Only a file, with the brief on screen: build the audience with it.
+    if (card?.role === "ready" && !msg) return perform(() => createStep(card.brief));
+    const prompt =
+      card?.role === "ask"
+        ? "Their reply to your questions, in their own words"
+        : card?.role === "ready"
+          ? "A change to the brief"
+          : "More details";
+    answers.current = [...answers.current, { prompt, answer: msg || `They attached ${file?.name}` }];
+    perform(() => intakeStep(false, card?.role === "ready"));
   }
 
   function answer(items: Answer[]) {
-    const all = [...answers, ...items];
-    setAnswers(all);
-    setTurns((t) => [...t, { role: "answers", items }]);
-    void runIntake(description, all, round);
+    answers.current = [...answers.current, ...items];
+    setTurns((t) => [...t, { role: "answers", items, file: file?.name }]);
+    perform(() => intakeStep());
   }
 
-  function skip() {
-    void runIntake(description, answers, round, true);
+  function skipAll() {
+    setTurns((t) => [...t, { role: "user", text: "Skip the questions.", file: file?.name }]);
+    perform(() => intakeStep(true));
   }
 
   function startOver() {
     setTurns([]);
-    setAnswers([]);
-    setRound(0);
-    setDescription("");
-    createdId.current = undefined;
-    lastCall.current = null;
+    setText("");
+    setFile(null);
+    setSaved(false);
     setError(undefined);
+    setNotice(undefined);
     setStep(undefined);
+    desc.current = "";
+    answers.current = [];
+    round.current = 0;
+    deckKey.current = undefined;
+    nudged.current = false;
+    createdId.current = undefined;
+    lastStep.current = null;
     requestAnimationFrame(() => box.current?.focus());
   }
 
-  const last = turns[turns.length - 1];
+  /* ---------- Pieces shared by the first box and the docked box ---------- */
 
-  return (
-    <div className={local.wrap}>
-      {!started ? (
-        <>
+  const attachButton = (
+    <label className={local.tool} title="Attach slides or notes: PDF, PPTX, DOCX, TXT or MD, up to 20 MB">
+      <Paperclip size={18} aria-hidden="true" />
+      <span className={local.toolText}>Attach</span>
+      <input
+        ref={picker}
+        type="file"
+        accept={ACCEPT}
+        onChange={(e) => onFile(e.target.files?.[0] ?? null)}
+        disabled={saved}
+        aria-label="Attach slides or notes"
+      />
+    </label>
+  );
+
+  const attachment = file && (
+    <div className={local.file}>
+      <Paperclip size={16} aria-hidden="true" />
+      <span>{file.name}</span>
+      <button type="button" onClick={() => setFile(null)} aria-label={`Remove ${file.name}`} disabled={busy}>
+        <X size={14} aria-hidden="true" />
+      </button>
+    </div>
+  );
+
+  const lengthSelect = (
+    <label className={local.selectWrap}>
+      <span className="sr-only">Meeting length</span>
+      <select value={timeSlot} onChange={(e) => setTimeSlot(Number(e.target.value))} disabled={saved}>
+        {LENGTHS.map((m) => (
+          <option key={m} value={m}>
+            {m} min
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+
+  if (!started) {
+    return (
+      <div className={local.wrap}>
+        <div className={local.hero}>
           <div className={local.head}>
             <h1 className={styles.title}>
               What are you getting <em>ready</em> for?
@@ -236,7 +437,6 @@ export function RehearsalComposer() {
                 className={local.chip}
                 aria-pressed={type === id}
                 onClick={() => pickType(id, starter)}
-                disabled={busy}
               >
                 <Icon size={16} aria-hidden="true" />
                 {label}
@@ -244,7 +444,7 @@ export function RehearsalComposer() {
             ))}
           </div>
 
-          <form className={local.composer} onSubmit={submit} aria-busy={busy}>
+          <form className={local.composer} onSubmit={begin}>
             <label className="sr-only" htmlFor="brief">
               Describe the meeting
             </label>
@@ -256,33 +456,11 @@ export function RehearsalComposer() {
               value={text}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={onKeyDown}
-              disabled={busy}
               placeholder="I'm presenting the Q3 numbers to the board on Thursday. The CFO will push on payback. I need approval for the pilot."
             />
-
-            {file && (
-              <div className={local.file}>
-                <Paperclip size={16} aria-hidden="true" />
-                <span>{file.name}</span>
-                <button type="button" onClick={() => setFile(null)} aria-label={`Remove ${file.name}`} disabled={busy}>
-                  <X size={14} aria-hidden="true" />
-                </button>
-              </div>
-            )}
-
+            {attachment}
             <div className={local.bar}>
-              <label className={local.tool} title="Attach a deck (PDF or PPTX, up to 20 MB)">
-                <Paperclip size={18} aria-hidden="true" />
-                <span className={local.toolText}>Deck</span>
-                <input
-                  type="file"
-                  accept=".pdf,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation"
-                  onChange={(e) => onFile(e.target.files?.[0] ?? null)}
-                  disabled={busy}
-                  aria-label="Attach a deck"
-                />
-              </label>
-
+              {attachButton}
               <div className={local.segment} role="radiogroup" aria-label="How tough">
                 {LEVELS.map((l) => (
                   <button
@@ -291,122 +469,241 @@ export function RehearsalComposer() {
                     role="radio"
                     aria-checked={difficulty === l.value}
                     onClick={() => setDifficulty(l.value)}
-                    disabled={busy}
                   >
                     {l.label}
                   </button>
                 ))}
               </div>
-
-              <label className={local.selectWrap}>
-                <span className="sr-only">Meeting length</span>
-                <select value={timeSlot} onChange={(e) => setTimeSlot(Number(e.target.value))} disabled={busy}>
-                  {LENGTHS.map((m) => (
-                    <option key={m} value={m}>
-                      {m} min
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <button type="submit" className={local.send} disabled={busy || !text.trim()}>
-                {busy ? (
-                  <CircleNotch size={18} className={local.spin} aria-hidden="true" />
-                ) : (
-                  <ArrowUp size={18} weight="bold" aria-hidden="true" />
-                )}
-                <span>{busy ? "Working" : "Prep me"}</span>
+              {lengthSelect}
+              <button type="submit" className={local.send} disabled={!text.trim()}>
+                <ArrowUp size={18} weight="bold" aria-hidden="true" />
+                <span>Prep me</span>
               </button>
             </div>
           </form>
 
           <p className={local.status} aria-live="polite">
-            {error ? <span className={local.error}>{error}</span> : step ? `${step}…` : "Enter to send, Shift+Enter for a new line."}
+            {notice ? <span className={local.error}>{notice}</span> : "Enter to send, Shift+Enter for a new line."}
           </p>
-        </>
-      ) : (
-        <>
-          <div className={local.threadHead}>
-            <h1 className={local.threadTitle}>New rehearsal</h1>
-            <button type="button" className={local.ghost} onClick={startOver} disabled={busy}>
-              <ArrowCounterClockwise size={16} aria-hidden="true" />
-              Start over
-            </button>
-          </div>
+        </div>
+      </div>
+    );
+  }
 
-          <ol className={local.thread} aria-label="Conversation">
-            {turns.map((t, n) => (
-              <li key={n} className={t.role === "ask" ? local.turnAi : local.turnUser}>
-                {t.role === "user" && <p className={local.bubble}>{t.text}</p>}
+  const placeholder = saved
+    ? "Building your audience…"
+    : pending?.role === "ask"
+      ? "Or reply in your own words"
+      : pending?.role === "ready"
+        ? "Anything to change? Tell me here"
+        : "Add more detail";
 
-                {t.role === "answers" && (
-                  <dl className={local.bubble}>
+  return (
+    <div className={local.wrap} style={{ paddingBottom: dockHeight + 24 }}>
+      <div className={local.threadTop}>
+        <button type="button" className={local.ghost} onClick={startOver} disabled={busy}>
+          <ArrowCounterClockwise size={16} aria-hidden="true" />
+          Start over
+        </button>
+      </div>
+
+      <ol className={local.thread} aria-label="Conversation">
+        {turns.map((t, n) => {
+          const active = t === pending;
+
+          if (t.role === "user") {
+            return (
+              <li key={n} className={local.turnUser}>
+                <div className={local.bubble}>
+                  {t.text && <p>{t.text}</p>}
+                  {t.file && <FileTag name={t.file} />}
+                </div>
+              </li>
+            );
+          }
+
+          if (t.role === "answers") {
+            return (
+              <li key={n} className={local.turnUser}>
+                <div className={local.bubble}>
+                  <dl className={local.answers}>
                     {t.items.map((a) => (
-                      <div key={a.prompt} className={local.answerRow}>
+                      <div key={a.prompt}>
                         <dt>{a.prompt}</dt>
-                        <dd>{a.answer === "(skipped)" ? "Skipped" : a.answer}</dd>
+                        <dd data-skipped={a.answer === SKIPPED || undefined}>{a.answer === SKIPPED ? "Skipped" : a.answer}</dd>
                       </div>
                     ))}
                   </dl>
-                )}
-
-                {t.role === "ask" && (
-                  <>
-                    <span className={local.avatar}>
-                      <LogoMark size={30} variant="onLight" />
-                    </span>
-                    {t === last && !busy ? (
-                      <IntakeQuestions
-                        intro={t.intro}
-                        questions={t.questions}
-                        busy={busy}
-                        onSubmit={answer}
-                        onSkip={skip}
-                      />
-                    ) : (
-                      <div className={local.askDone}>
-                        {t.intro && <p className={local.askIntro}>{t.intro}</p>}
-                        <ul>
-                          {t.questions.map((q) => (
-                            <li key={q.id}>{q.prompt}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </>
-                )}
-              </li>
-            ))}
-
-            {busy && (
-              <li className={local.turnAi} aria-live="polite">
-                <span className={local.avatar}>
-                  <LogoMark size={30} variant="onLight" />
-                </span>
-                <p className={local.thinking}>
-                  <CircleNotch size={16} className={local.spin} aria-hidden="true" />
-                  {step}…
-                </p>
-              </li>
-            )}
-
-            {error && (
-              <li className={local.turnAi} role="alert">
-                <span className={local.avatar}>
-                  <LogoMark size={30} variant="onLight" />
-                </span>
-                <div className={local.askDone}>
-                  <p className={local.error}>{error}</p>
-                  <button type="button" className={local.ghost} onClick={retry}>
-                    Try again
-                  </button>
+                  {t.file && <FileTag name={t.file} />}
                 </div>
               </li>
-            )}
-          </ol>
-          <div ref={end} />
-        </>
-      )}
+            );
+          }
+
+          if (t.role === "ask") {
+            return (
+              <li key={n} className={local.turnAi}>
+                <Avatar />
+                <div className={local.aiBody}>
+                  <p className={local.aiText}>{t.intro || "A few quick questions."}</p>
+                  {active && <IntakeQuestions questions={t.questions} onSubmit={answer} onSkipAll={skipAll} />}
+                  {active && t.nudge && (
+                    <div className={local.nudge}>
+                      {file ? (
+                        <>
+                          <Check size={16} aria-hidden="true" />
+                          <span>
+                            <b>{file.name}</b> goes with your answers.
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <Paperclip size={16} aria-hidden="true" />
+                          <span>Have slides or notes? Your audience will read them first.</span>
+                          <button type="button" className={local.nudgeBtn} onClick={openPicker}>
+                            Attach
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </li>
+            );
+          }
+
+          const kind = TYPES.find((x) => x.id === t.brief.type)?.short;
+          return (
+            <li key={n} className={local.turnAi}>
+              <Avatar />
+              <div className={local.aiBody}>
+                <p className={local.aiText}>
+                  {t.updated
+                    ? "Here is the updated brief."
+                    : active
+                      ? "Here is your brief. Slides or notes make the questions sharper, so add them if you have them."
+                      : "Here is your brief."}
+                </p>
+                <div className={local.brief}>
+                  <dl className={local.briefList}>
+                    <div>
+                      <dt>Meeting</dt>
+                      <dd>
+                        {t.brief.title}
+                        {kind && <span className={local.briefKind}>{kind}</span>}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>With</dt>
+                      <dd>{t.brief.audienceRole}</dd>
+                    </div>
+                    {t.brief.goal && (
+                      <div>
+                        <dt>Your goal</dt>
+                        <dd>{t.brief.goal}</dd>
+                      </div>
+                    )}
+                    {t.brief.concern && (
+                      <div>
+                        <dt>They will push on</dt>
+                        <dd>{t.brief.concern}</dd>
+                      </div>
+                    )}
+                  </dl>
+                  {active && (
+                    <div className={local.briefFoot}>
+                      {file ? (
+                        <span className={local.briefFile}>
+                          <Check size={16} aria-hidden="true" />
+                          {file.name}
+                        </span>
+                      ) : (
+                        <button type="button" className={local.ghost} onClick={openPicker}>
+                          <Paperclip size={16} aria-hidden="true" />
+                          Add slides or notes
+                        </button>
+                      )}
+                      <button type="button" className={local.qNext} onClick={() => perform(() => createStep(t.brief))}>
+                        Build my audience
+                        <ArrowRight size={16} weight="bold" aria-hidden="true" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </li>
+          );
+        })}
+
+        {busy && (
+          <li className={local.turnAi} aria-live="polite">
+            <Avatar animated />
+            <p className={local.thinking}>
+              <span className={local.shimmer}>{step}…</span>
+            </p>
+          </li>
+        )}
+
+        {error && (
+          <li className={local.turnAi} role="alert">
+            <Avatar />
+            <div className={local.aiBody}>
+              <p className={`${local.aiText} ${local.error}`}>{error}</p>
+              <button type="button" className={local.ghost} onClick={retry}>
+                <ArrowClockwise size={16} aria-hidden="true" />
+                Try again
+              </button>
+            </div>
+          </li>
+        )}
+      </ol>
+
+      <div ref={dock} className={local.dock}>
+        <form className={`${local.composer} ${local.docked}`} onSubmit={send}>
+          {attachment}
+          <label className="sr-only" htmlFor="reply">
+            Message
+          </label>
+          <textarea
+            id="reply"
+            ref={box}
+            className={local.text}
+            rows={1}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={onKeyDown}
+            disabled={saved}
+            placeholder={placeholder}
+          />
+          <div className={local.bar}>
+            {attachButton}
+            <label className={local.selectWrap}>
+              <span className="sr-only">How tough</span>
+              <select value={difficulty} onChange={(e) => setDifficulty(Number(e.target.value))} disabled={saved}>
+                {LEVELS.map((l) => (
+                  <option key={l.value} value={l.value}>
+                    {l.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {lengthSelect}
+            <button
+              type="submit"
+              className={local.sendRound}
+              aria-label="Send"
+              disabled={busy || saved || (!text.trim() && !file)}
+            >
+              <ArrowUp size={18} weight="bold" aria-hidden="true" />
+            </button>
+          </div>
+        </form>
+        {notice && (
+          <p className={local.dockNote} role="status">
+            {notice}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

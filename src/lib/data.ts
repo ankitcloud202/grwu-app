@@ -8,6 +8,8 @@
     (src/app/api), which check the session and use the service_role client.
 */
 
+import type { PanelMember, VoiceId } from "./panel";
+
 export type Plan = {
   personaName: string;
   personaRole: string;
@@ -16,6 +18,10 @@ export type Plan = {
   hardQuestions: string[];
   deckSummary: string;
   keyMessages: string[];
+  /** The lead persona's voice; missing on plans made before voices existed. */
+  voice?: VoiceId;
+  /** The other people in the room (src/lib/panel.ts). Empty or missing for one-to-one. */
+  panel?: PanelMember[];
 };
 
 export type FeedbackResult = {

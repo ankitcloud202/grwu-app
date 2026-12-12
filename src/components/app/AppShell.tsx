@@ -32,7 +32,8 @@ function ActiveNavLinks() {
   return <NavLinks current={usePathname()} />;
 }
 
-export function AppShell({ children }: { children: ReactNode }) {
+/** mainClassName adds to the main area's own class, for a page that needs a different frame. */
+export function AppShell({ children, mainClassName }: { children: ReactNode; mainClassName?: string }) {
   const profile = useProfile();
 
   return (
@@ -51,7 +52,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {profile && <UserMenu profile={profile} afterSignOut="/sign-in" signOutClassName={styles.ghostBtn} compactSignOut />}
         </div>
       </header>
-      <main className={styles.main}>{children}</main>
+      <main className={mainClassName ? `${styles.main} ${mainClassName}` : styles.main}>{children}</main>
     </div>
   );
 }

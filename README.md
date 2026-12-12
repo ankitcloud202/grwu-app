@@ -8,9 +8,9 @@ The account manager two days before a renewal call. The founder before a board m
 
 ## How it works
 
-1. **Brief.** Tell GRWU about the meeting: who is in the room, what they care about, and the messages you must land. Upload your deck (PDF or PPTX) if you have one.
+1. **Brief.** Tell GRWU about the meeting in your own words. Claude asks, one question at a time, only what is missing: who is in the room, what they care about, and what you need from the meeting. Attach your slides (PDF or PPTX) or notes (DOCX, TXT or MD) if you have them.
 2. **Plan.** Claude reads the brief and the deck. Then it writes a realistic persona, an opening line and five hard questions aimed at the weak spots.
-3. **Rehearse.** Speak with the persona in real time. Amazon Nova 2.5 Sonic runs the voice conversation on Amazon Bedrock AgentCore. When an answer is vague, the persona asks Claude for a sharper follow-up.
+3. **Rehearse.** Join a room that looks like a video call and speak with the persona in real time. A meeting with several people (a board, or a CFO and procurement) gets up to three people, each with their own voice; speak to anyone by name and they answer. Amazon Nova 2.5 Sonic runs the voice conversation on Amazon Bedrock AgentCore. When an answer is vague, the persona asks Claude for a sharper follow-up. Kiko, the GRWU parrot, sits in the call as your coach: it listens, shows your pace and filler words, and writes the feedback after.
 4. **Feedback.** Claude scores the transcript against your own brief. You get message coverage, answers to the hard questions, pace and filler words, timing, three fixes, and a better version of your weakest answer.
 5. **Team.** Invite colleagues with a link. Owners see who practises. A member's scores stay private until that member shares them.
 

@@ -8,13 +8,23 @@ Storage (one S3 bucket, TRANSCRIPT_BUCKET):
   transcripts/{sessionId}.json  written here when the call ends; the app scores it
 The agent never touches the app's database.
 
+The audience: the plan's persona (id p1) and, for a meeting with several people, up to two
+more from plan.panel (p2, p3), each with their own Nova Sonic voice. A voice is fixed for one
+Nova connection, so one person speaks per connection. This agent moves the floor (the models
+never do it themselves; asked to, they read tool calls out loud):
+  - the user names someone else: that person answers at once;
+  - the person speaking ends their turn by naming someone else: that person goes next;
+  - the person speaking has asked ROTATE_AFTER questions: the next person hears the user's
+    answer and replies, so everyone gets the floor.
+A switch ends one connection and opens the next, with the meeting so far in its instructions.
+
 Browser -> agent (JSON text frames):
   {"type": "audio", "data": "<base64 PCM16 mono 16 kHz>"}
   {"type": "end"}
 Agent -> browser:
-  {"type": "ready", "persona": {...}, "maxSec": 1800}
-  {"type": "audio", "data": "<base64 PCM16 mono 24 kHz>"}
-  {"type": "transcript", "role": "user" | "persona", "text": "..."}
+  {"type": "ready", "persona": {...}, "audience": [{"id", "name", "role"}], "maxSec": 1800}
+  {"type": "audio", "data": "<base64 PCM16 mono 24 kHz>", "speaker": "p1"}
+  {"type": "transcript", "role": "user" | "persona", "text": "...", "speaker": "p1"}  (speaker: persona lines only)
   {"type": "bargein"}
   {"type": "ended", "reason": "user" | "time" | "idle" | "error"}
 """
@@ -28,7 +38,10 @@ import math
 import json
 import logging
 import os
+import re
 import time
+from collections import deque
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 
@@ -43,6 +56,7 @@ from strands.bidi.types import (
     BidiAudioDeltaEvent,
     BidiBargeInEvent,
     BidiOutputEvent,
+    BidiResponseStopEvent,
     BidiTranscriptBlockEvent,
     BidiTranscriptStartEvent,
 )
@@ -60,6 +74,21 @@ MAX_SESSION_SEC = int(os.environ.get("MAX_SESSION_SEC", "1800"))
 # A brief older than this cannot start a call (the signed URL lives 5 minutes).
 BRIEF_MAX_AGE_SEC = int(os.environ.get("BRIEF_MAX_AGE_SEC", "900"))
 IDLE_SEC = int(os.environ.get("IDLE_SEC", "120"))
+# When the speaker turns to someone else, how long they may take to finish before the switch.
+HANDOVER_WAIT_SEC = 6
+# Questions one person asks before the next person takes the floor.
+ROTATE_AFTER = 2
+# This much steady speech means the user has started to answer.
+ONSET_SEC = 0.4
+# The user's last audio (100 ms chunks) replayed to the next speaker, so they hear the whole answer.
+REPLAY_CHUNKS = 25
+# A guard against the floor moving back and forth without end.
+MAX_HANDOVERS = 60
+# How much of the meeting so far (characters, most recent kept) the next speaker reads.
+SO_FAR_CHARS = 12000
+
+# The English voices of Nova 2 and 2.5 Sonic (the app picks them: src/lib/panel.ts).
+VOICES = {"tiffany", "matthew", "amy", "olivia", "kiara", "arjun"}
 
 app = BedrockAgentCoreApp()
 s3 = boto3.client("s3", region_name=REGION)
@@ -70,6 +99,53 @@ TYPE_LABEL = {"PRESENTATION": "presentation", "CUSTOMER_CALL": "customer call", 
 
 def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+@dataclass(frozen=True)
+class Member:
+    """One person in the meeting, played by one Nova Sonic voice."""
+
+    id: str
+    name: str
+    role: str
+    voice: str
+    prompt: str
+    focus: str = ""
+
+    @property
+    def label(self) -> str:
+        return f"{self.name} ({self.role})" if self.role else self.name
+
+
+def audience(plan: dict[str, Any]) -> list[Member]:
+    """The persona first, then the panel. Plans made before panels and voices still work."""
+    lead_voice = plan.get("voice") if plan.get("voice") in VOICES else "matthew"
+    people = [
+        Member(
+            id="p1",
+            name=str(plan.get("personaName") or "the audience"),
+            role=str(plan.get("personaRole") or ""),
+            voice=lead_voice,
+            prompt=str(plan.get("personaPrompt") or ""),
+        )
+    ]
+    used = {lead_voice}
+    for m in (plan.get("panel") or [])[:2]:
+        if not isinstance(m, dict) or not m.get("name"):
+            continue
+        voice = m.get("voice") if m.get("voice") in VOICES and m.get("voice") not in used else next(iter(sorted(VOICES - used)), "matthew")
+        used.add(voice)
+        people.append(
+            Member(
+                id=f"p{len(people) + 1}",
+                name=str(m["name"]),
+                role=str(m.get("role") or ""),
+                voice=voice,
+                prompt=str(m.get("prompt") or ""),
+                focus=str(m.get("focus") or ""),
+            )
+        )
+    return people
 
 
 def load_session(session_id: str) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -99,25 +175,45 @@ def load_session(session_id: str) -> tuple[dict[str, Any], dict[str, Any]]:
     return brief.get("rehearsal") or {}, plan
 
 
-def system_prompt(rehearsal: dict[str, Any], plan: dict[str, Any]) -> str:
+def system_prompt(rehearsal: dict[str, Any], plan: dict[str, Any], me: Member, people: list[Member], so_far: str = "") -> str:
+    """Instructions for the person speaking now. so_far: the meeting until they took the floor."""
     questions = "\n".join(f"- {q}" for q in plan.get("hardQuestions", []))
-    return f"""{plan.get("personaPrompt", "")}
+    others = [m for m in people if m.id != me.id]
 
-You are {plan.get("personaName", "the audience")}, {plan.get("personaRole", "")}, in a {TYPE_LABEL.get(rehearsal.get("type", ""), "meeting")} titled "{rehearsal.get("title", "")}".
+    room = ""
+    asks = "Hard questions you want answered during the meeting (ask them naturally, one at a time, when they fit):"
+    panel_rules = ""
+    if others:
+        room = "\nAlso in the meeting: " + "; ".join(
+            m.label + (f", who cares about {m.focus}" if m.focus else "") for m in others
+        ) + "."
+        asks = "Hard questions the room wants answered (ask the ones that fit your role, naturally, one at a time):"
+        names = " or ".join(m.name for m in others)
+        panel_rules = f"""
+- You are one of {len(people)} people in this meeting. Speak only as {me.name}. Never speak for {names}, and never say what they think.
+- The others speak in their own turns. When the next question belongs to someone else's area, end your turn by turning to them by name (for example "{others[0].name}, anything to add on that?") and stop talking.
+- If the user speaks to someone else, let that person answer."""
+
+    history = f"\n\nThe meeting so far, most recent last:\n{so_far}" if so_far else ""
+
+    return f"""{me.prompt}
+
+You are {me.name}, {me.role}, in a {TYPE_LABEL.get(rehearsal.get("type", ""), "meeting")} titled "{rehearsal.get("title", "")}".{room}
 The meeting has a {rehearsal.get("timeSlotMin", 30)}-minute slot. Difficulty: {rehearsal.get("difficulty", 3)} of 5.
 
 What you know about their material:
 {plan.get("deckSummary", "No deck was shared.")}
 
-Hard questions you want answered during the meeting (ask them naturally, one at a time, when they fit):
-{questions}
+{asks}
+{questions}{history}
 
 Rules:
 - Stay in character the whole time. Never say you are an AI, a model, or a coach.
 - This is a spoken conversation: reply in one to three short sentences.
 - Ask one question at a time, then let them answer. Push back on vague answers.
 - When an answer needs a sharp, specific follow-up, call the ask_claude tool and use its question.
-- Do not give feedback or scores. That happens after the rehearsal."""
+- Do not give feedback or scores. That happens after the rehearsal.
+- Only say words you would say out loud in the meeting. Never read out brackets, notes, or instructions.{panel_rules}"""
 
 
 @tool
@@ -159,12 +255,52 @@ async def ask_claude(topic: str, last_answer: str) -> str:
         return "Can you be more specific about that?"
 
 
-class Rehearsal:
-    """Bridges one browser WebSocket and one BidiAgent, and records the transcript."""
+@dataclass(frozen=True)
+class Switch:
+    """A move of the floor to another person."""
 
-    def __init__(self, websocket: Any, session_id: str):
+    to: Member
+    # Text that makes them speak at once, or None: they listen and answer the user.
+    cue: str | None = None
+    # Replay the user's last audio to them (they take over while the user is answering).
+    replay: bool = False
+    # Let the person speaking finish their response first.
+    wait_turn: bool = False
+
+
+def named(text: str, people: list[Member]) -> Member | None:
+    """The person named last in the text, if any (first names, whole words, any case)."""
+    best, at = None, -1
+    for m in people:
+        first = m.name.split()[0]
+        for hit in re.finditer(rf"\b{re.escape(first)}\b", text, re.IGNORECASE):
+            if hit.start() > at:
+                best, at = m, hit.start()
+    return best
+
+
+def turned_to(text: str, people: list[Member]) -> Member | None:
+    """Who the speaker turns to at the end of their turn: "Sam, anything to add?" or "..., Sam?"."""
+    sentences = [x for x in re.split(r"(?<=[.?!])\s+", text.strip()) if x]
+    if not sentences:
+        return None
+    last = sentences[-1]
+    for m in people:
+        first = re.escape(m.name.split()[0])
+        if re.match(rf"^(?:so|and|now|okay|ok|well)?[\s,]*{first}\b", last, re.IGNORECASE) or re.search(
+            rf",\s*{first}\s*[.?!]*$", last, re.IGNORECASE
+        ):
+            return m
+    return None
+
+
+class Rehearsal:
+    """Bridges one browser WebSocket and the speaking person's BidiAgent, moves the floor, and records the transcript."""
+
+    def __init__(self, websocket: Any, session_id: str, people: list[Member]):
         self.ws = websocket
         self.session_id = session_id
+        self.people = people
         self.t0 = time.monotonic()
         self.started_at = now_iso()
         self.last_activity = time.monotonic()
@@ -175,8 +311,24 @@ class Rehearsal:
         self.send_lock = asyncio.Lock()
         # Seconds of user speech since the last user transcript (simple energy-based voice activity).
         self.voiced_sec = 0.0
-        # Inputs sent before any browser audio (the persona's opening cue).
+        # Inputs sent before any browser audio (a cue, or the user's replayed audio).
         self.pending: list[Any] = []
+
+        # The floor: who speaks, how many turns they have had, and a pending move.
+        self.speaker: Member = people[0]
+        self.floor_turns = 0
+        self.switch: Switch | None = None
+        self.switch_set = asyncio.Event()
+        # Set when the speaker's response ends, so a switch that waits does not cut them off.
+        self.turn_over = asyncio.Event()
+        self.handovers = 0
+        self.last_spoke: dict[str, float] = {m.id: -1.0 for m in people}
+        # The speaker is generating a response; their audio plays in the browser until about audio_until.
+        self.responding = False
+        self.audio_until = 0.0
+        # The user's recent audio and how long they have been speaking without a pause.
+        self.recent: deque[bytes] = deque(maxlen=REPLAY_CHUNKS)
+        self.voiced_run = 0.0
 
     def elapsed(self) -> float:
         return round(time.monotonic() - self.t0, 2)
@@ -188,13 +340,32 @@ class Rehearsal:
             except Exception:  # noqa: BLE001 - browser may already be gone
                 self.done.set()
 
+    def move(self, switch: Switch) -> bool:
+        """Asks the loop to give the floor to someone else. False when a move is pending or not allowed."""
+        if self.switch or switch.to.id == self.speaker.id or self.handovers >= MAX_HANDOVERS or self.done.is_set():
+            return False
+        self.switch = switch
+        self.turn_over.clear()
+        self.switch_set.set()
+        return True
+
+    def next_in_line(self) -> Member:
+        """The person (other than the speaker) who has waited longest for the floor."""
+        others = [m for m in self.people if m.id != self.speaker.id]
+        return min(others, key=lambda m: self.last_spoke[m.id])
+
+    def meeting_so_far(self) -> str:
+        names = {m.id: m.label for m in self.people}
+        lines = [
+            f"{'User' if t['role'] == 'user' else names.get(t.get('speaker', ''), 'Audience')}: {t['text']}" for t in self.turns
+        ]
+        text = "\n".join(lines)
+        if len(text) > SO_FAR_CHARS:
+            text = text[-SO_FAR_CHARS:]
+            text = text[text.find("\n") + 1 :]
+        return text
+
     # ---- Input stream: browser -> agent ----
-    async def start(self, agent: BidiAgent) -> None:  # InputStream / OutputStream protocol
-        return None
-
-    async def stop(self) -> None:
-        return None
-
     async def next_input(self) -> Any:
         if self.pending:
             return self.pending.pop(0)
@@ -212,18 +383,38 @@ class Rehearsal:
                 await asyncio.Future()  # park until the agent is stopped
 
     def track_voice(self, pcm: bytes) -> None:
+        self.recent.append(pcm)
         samples = array.array("h", pcm[: len(pcm) - len(pcm) % 2])
         if not samples:
             return
         rms = math.sqrt(sum(x * x for x in samples) / len(samples)) / 32768
+        seconds = len(samples) / 16000
         if rms > 0.02:  # speech, not room noise
-            self.voiced_sec += len(samples) / 16000
+            self.voiced_sec += seconds
+            self.voiced_run += seconds
             self.last_activity = time.monotonic()
+        else:
+            self.voiced_run = 0.0
+        # Rotation: the speaker has had their questions and the user starts to answer, after the
+        # audience has finished (generation done, and its audio played out in the browser).
+        if (
+            len(self.people) > 1
+            and self.floor_turns >= ROTATE_AFTER
+            and self.voiced_run >= ONSET_SEC
+            and not self.responding
+            and time.monotonic() > self.audio_until + 0.3
+        ):
+            self.move(Switch(to=self.next_in_line(), replay=True))
 
     # ---- Output stream: agent -> browser ----
-    async def on_output(self, event: BidiOutputEvent) -> None:
+    async def on_output(self, event: BidiOutputEvent, member: Member) -> None:
+        current = member.id == self.speaker.id
         if isinstance(event, BidiAudioDeltaEvent):
-            await self.send({"type": "audio", "data": event.audio})
+            if current:
+                self.responding = True
+                # Base64 of 16-bit samples at 24 kHz: how long the browser plays this chunk.
+                self.audio_until = max(self.audio_until, time.monotonic()) + len(event.audio) * 3 / 4 / 48000
+            await self.send({"type": "audio", "data": event.audio, "speaker": member.id})
         elif isinstance(event, BidiTranscriptStartEvent):
             self.turn_starts[event["content_id"]] = self.elapsed()
         elif isinstance(event, BidiTranscriptBlockEvent):
@@ -238,11 +429,42 @@ class Rehearsal:
                 spoken = self.voiced_sec or max(0.0, end - start)
                 start = round(max(0.0, end - spoken), 2)
                 self.voiced_sec = 0.0
-            self.turns.append({"role": role, "text": text, "startSec": start, "endSec": end})
+            turn: dict[str, Any] = {"role": role, "text": text, "startSec": start, "endSec": end}
+            message: dict[str, Any] = {"type": "transcript", "role": role, "text": text}
+            if role == "persona":
+                turn |= {"speaker": member.id, "name": member.name}
+                message["speaker"] = member.id
+            self.turns.append(turn)
             self.last_activity = time.monotonic()
-            await self.send({"type": "transcript", "role": role, "text": text})
+            await self.send(message)
+            if len(self.people) > 1:
+                await self.follow(role, text, member, current)
         elif isinstance(event, BidiBargeInEvent):
+            if current:
+                self.responding = False
             await self.send({"type": "bargein"})
+        elif isinstance(event, BidiResponseStopEvent):
+            if current:
+                self.responding = False
+                self.turn_over.set()
+
+    async def follow(self, role: str, text: str, member: Member, current: bool) -> None:
+        """Moves the floor after a line, when the line calls for it."""
+        if role == "user":
+            # The user named someone else: they answer now, and the speaker's reply is cut.
+            who = named(text, self.people)
+            if who and who.id != self.speaker.id:
+                cue = f'(The user just said to you, {who.name}: "{text}". Answer as {who.name}, in one to three short sentences.)'
+                if self.move(Switch(to=who, cue=cue)):
+                    await self.send({"type": "bargein"})
+        elif current:
+            self.floor_turns += 1
+            self.last_spoke[member.id] = self.elapsed()
+            # The speaker turned to someone else: that person goes next, once the speaker is done.
+            who = turned_to(text, [m for m in self.people if m.id != member.id])
+            if who:
+                cue = f"({member.name} just turned to you. Speak now as {who.name}, in one to three short sentences.)"
+                self.move(Switch(to=who, cue=cue, wait_turn=True))
 
     async def watchdog(self) -> None:
         while not self.done.is_set():
@@ -262,6 +484,7 @@ class Rehearsal:
             "endedAt": now_iso(),
             "durationSec": int(self.elapsed()),
             "endReason": self.end_reason,
+            "audience": [{"id": m.id, "name": m.name, "role": m.role} for m in self.people],
             "turns": self.turns,
         }
         # The app reads this file and scores the session (POST /api/sessions/{id}/finish).
@@ -284,8 +507,11 @@ class _Input:
 
 
 class _Output:
-    def __init__(self, r: Rehearsal):
+    """Output for one speaker's agent: every event it makes is tagged with that speaker."""
+
+    def __init__(self, r: Rehearsal, member: Member):
         self.r = r
+        self.member = member
 
     async def start(self, agent: BidiAgent) -> None:
         return None
@@ -294,7 +520,30 @@ class _Output:
         return None
 
     def __call__(self, event: BidiOutputEvent):
-        return self.r.on_output(event)
+        return self.r.on_output(event, self.member)
+
+
+def make_agent(r: Rehearsal, rehearsal: dict[str, Any], plan: dict[str, Any], me: Member, so_far: str) -> BidiAgent:
+    model = BedrockNovaSonicModel(
+        model_id=SONIC_MODEL,
+        region=REGION,
+        audio={"input": {"sample_rate": 16000}, "output": {"sample_rate": 24000}},
+        voice=me.voice,
+    )
+    return BidiAgent(model=model, tools=[ask_claude], system_prompt=system_prompt(rehearsal, plan, me, r.people, so_far))
+
+
+async def stop_agent(agent: BidiAgent, run_task: asyncio.Task) -> None:
+    """Ends one speaker's connection and waits until its tasks (and its WebSocket reader) are gone."""
+    try:
+        await agent.stop()
+    except Exception:  # noqa: BLE001
+        log.exception("agent stop failed")
+    run_task.cancel()
+    try:
+        await asyncio.wait_for(asyncio.gather(run_task, return_exceptions=True), timeout=5)
+    except Exception:  # noqa: BLE001
+        log.warning("agent task did not stop in time")
 
 
 @app.websocket
@@ -311,45 +560,73 @@ async def websocket_handler(websocket, context):
         await websocket.close()
         return
 
-    r = Rehearsal(websocket, session_id)
-    model = BedrockNovaSonicModel(
-        model_id=SONIC_MODEL,
-        region=REGION,
-        audio={"input": {"sample_rate": 16000}, "output": {"sample_rate": 24000}},
-        voice=plan.get("voice", "matthew"),
-    )
-    agent = BidiAgent(model=model, tools=[ask_claude], system_prompt=system_prompt(rehearsal, plan))
+    people = audience(plan)
+    r = Rehearsal(websocket, session_id, people)
 
     await r.send(
         {
             "type": "ready",
             "persona": {"name": plan.get("personaName"), "role": plan.get("personaRole")},
+            "audience": [{"id": m.id, "name": m.name, "role": m.role} for m in people],
             "maxSec": MAX_SESSION_SEC,
         }
     )
 
-    # Let the persona open the meeting: the first input the agent reads is the opening cue.
+    # Nova Sonic answers text only once an audio input stream is open, so a cue follows silence.
+    silence = AudioDelta(format="pcm", source={"bytes": b"\x00" * 3200})
+    # The persona opens the meeting: the first input the agent reads is the opening cue.
     opening = plan.get("openingLine") or "Thanks for making the time. Shall we start?"
-    # Nova Sonic answers text only once an audio input stream is open, so open it with silence first.
-    r.pending.append(AudioDelta(format="pcm", source={"bytes": b"\x00" * 3200}))
-    r.pending.append(f'(The meeting is starting. Open it by saying, in your own voice: "{opening}")')
-
-    run_task = asyncio.create_task(agent.run(inputs=[_Input(r)], outputs=[_Output(r)]))
+    r.pending = [silence, f'(The meeting is starting. Open it by saying, in your own voice: "{opening}")']
+    so_far = ""
     watch_task = asyncio.create_task(r.watchdog())
 
-    done_task = asyncio.create_task(r.done.wait())
-    finished, _ = await asyncio.wait({run_task, done_task}, return_when=asyncio.FIRST_COMPLETED)
-    if run_task in finished and run_task.exception():
-        log.error("agent run failed: %s", run_task.exception())
-        r.end_reason = "error"
+    # One connection per speaker. The loop ends with the call; a move of the floor starts the next pass.
+    while True:
+        me = r.speaker
+        try:
+            agent = make_agent(r, rehearsal, plan, me, so_far)
+        except Exception:  # noqa: BLE001
+            log.exception("could not start the agent for %s", me.id)
+            r.end_reason = "error"
+            break
+        run_task = asyncio.create_task(agent.run(inputs=[_Input(r)], outputs=[_Output(r, me)]))
+        done_task = asyncio.create_task(r.done.wait())
+        move_task = asyncio.create_task(r.switch_set.wait())
 
-    for task in (watch_task, done_task):
-        task.cancel()
-    try:
-        await agent.stop()
-    except Exception:  # noqa: BLE001
-        log.exception("agent stop failed")
-    run_task.cancel()
+        finished, _ = await asyncio.wait({run_task, done_task, move_task}, return_when=asyncio.FIRST_COMPLETED)
+        if run_task in finished:
+            if run_task.exception():
+                log.error("agent run failed: %s", run_task.exception())
+                r.end_reason = "error"
+            r.done.set()
+        elif move_task in finished and r.switch and r.switch.wait_turn and not r.done.is_set():
+            # Let the speaker finish their turn, then switch.
+            try:
+                await asyncio.wait_for(r.turn_over.wait(), timeout=HANDOVER_WAIT_SEC)
+            except TimeoutError:
+                pass
+
+        for task in (done_task, move_task):
+            task.cancel()
+        await stop_agent(agent, run_task)
+
+        sw = r.switch
+        if r.done.is_set() or sw is None:
+            break
+        log.info("floor %s -> %s (%s)", me.id, sw.to.id, "cue" if sw.cue else "listen")
+        so_far = r.meeting_so_far()
+        r.pending = [AudioDelta(format="pcm", source={"bytes": b}) for b in r.recent] if sw.replay else []
+        if sw.cue:
+            r.pending += [silence, sw.cue]
+        r.recent.clear()
+        r.speaker = sw.to
+        r.floor_turns = 0
+        r.responding = False
+        r.switch = None
+        r.switch_set.clear()
+        r.handovers += 1
+
+    watch_task.cancel()
 
     try:
         key = await asyncio.to_thread(r.save)

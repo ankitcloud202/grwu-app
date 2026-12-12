@@ -12,5 +12,31 @@
   font: 500 var(--grwu-text-lg) / 1 var(--grwu-font-mono);
 }
 .quote { margin: 0; font-size: var(--grwu-text-lg); line-height: 1.45; }
+/* The other people in a panel rehearsal. */
+.panel {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid color-mix(in srgb, var(--grwu-slate) 14%, transparent);
+}
+.panelTitle {
+  margin: 0 0 10px;
+  font: 500 var(--grwu-text-xs) / 1 var(--grwu-font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--grwu-slate);
+}
+.panel ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.panel li { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 10px; align-items: center; line-height: 1.4; }
+.panel b { font-weight: 500; }
+.panelMark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--grwu-sky-soft);
+  color: var(--grwu-ink);
+  font: 500 var(--grwu-text-sm) / 1 var(--grwu-font-mono);
+}
 .questions { margin: 0; padding-left: 20px; display: grid; gap: 10px; line-height: 1.5; }
 .summary { margin: 0; line-height: 1.6; color: var(--grwu-slate); white-space: pre-wrap; }

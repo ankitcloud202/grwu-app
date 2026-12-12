@@ -3,7 +3,8 @@
 /*
   Browser audio for the live rehearsal.
   - Mic: an AudioWorklet downsamples to 16 kHz mono PCM16 and posts ~100 ms chunks.
-  - Speaker: plays 24 kHz mono PCM16 chunks back to back; stop() clears queued audio (barge-in).
+  - Speaker: plays 24 kHz mono PCM16 chunks back to back and says whose audio is playing;
+    stop() clears queued audio (barge-in).
 */
 
 const WORKLET = `
@@ -88,13 +89,20 @@ export class PcmPlayer {
   private ctx = new AudioContext({ sampleRate: 24000 });
   private nextTime = 0;
   private sources = new Set<AudioBufferSourceNode>();
-  onLevel?: (speaking: boolean) => void;
+  private timers = new Set<number>();
+  private quiet = 0;
+  private current: string | null = null;
+  /**
+   * Who is heard now: the speaker id sent with the audio (a panel has several people), or null
+   * when nothing plays. It changes when a person's audio starts playing, not when it arrives.
+   */
+  onSpeaker?: (speaker: string | null) => void;
 
   async resume() {
     if (this.ctx.state === "suspended") await this.ctx.resume();
   }
 
-  play(b64: string) {
+  play(b64: string, speaker = "") {
     const pcm = new Int16Array(fromBase64(b64));
     if (!pcm.length) return;
     const buf = this.ctx.createBuffer(1, pcm.length, 24000);
@@ -107,15 +115,30 @@ export class PcmPlayer {
     src.start(at);
     this.nextTime = at + buf.duration;
     this.sources.add(src);
-    this.onLevel?.(true);
+    window.clearTimeout(this.quiet);
+    const t = window.setTimeout(() => {
+      this.timers.delete(t);
+      this.setSpeaker(speaker);
+    }, Math.max(0, (at - this.ctx.currentTime) * 1000));
+    this.timers.add(t);
     src.onended = () => {
       this.sources.delete(src);
-      if (this.sources.size === 0) this.onLevel?.(false);
+      // A short gap between chunks is not silence; wait a moment before saying nobody speaks.
+      if (this.sources.size === 0) this.quiet = window.setTimeout(() => this.sources.size === 0 && this.setSpeaker(null), 250);
     };
   }
 
-  /** Stop everything queued (the user started talking over the persona). */
+  private setSpeaker(speaker: string | null) {
+    if (speaker === this.current) return;
+    this.current = speaker;
+    this.onSpeaker?.(speaker);
+  }
+
+  /** Stop everything queued (the user started talking over the audience, or the floor moved). */
   stop() {
+    this.timers.forEach((t) => window.clearTimeout(t));
+    this.timers.clear();
+    window.clearTimeout(this.quiet);
     this.sources.forEach((s) => {
       try {
         s.stop();
@@ -125,7 +148,7 @@ export class PcmPlayer {
     });
     this.sources.clear();
     this.nextTime = 0;
-    this.onLevel?.(false);
+    this.setSpeaker(null);
   }
 
   async close() {

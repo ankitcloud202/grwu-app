@@ -25,6 +25,9 @@ import local from "./rehearsal.module.css";
 const fmt = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
+/* "Price protection" reads "price protection" mid-sentence; acronyms such as "ROI" stay. */
+const lowerFirst = (text: string) => (/^[A-Z][a-z]/.test(text) ? text[0].toLowerCase() + text.slice(1) : text);
+
 export function RehearsalDetail() {
   const { id } = useParams<{ id: string }>();
   const [r, setR] = useState<Rehearsal | null>(null);
@@ -135,6 +138,22 @@ export function RehearsalDetail() {
               </div>
             </div>
             <p className={`${local.quote}`} style={{ marginTop: 20 }}>&ldquo;{plan.openingLine}&rdquo;</p>
+            {!!plan.panel?.length && (
+              <div className={local.panel}>
+                <h3 className={local.panelTitle}>Also in the room</h3>
+                <ul>
+                  {plan.panel.map((m) => (
+                    <li key={m.name}>
+                      <span className={local.panelMark} aria-hidden="true">{m.name[0]}</span>
+                      <span>
+                        <b>{m.name}</b>, {m.role}
+                        {m.focus && <span className={styles.muted}>. Pushes on {lowerFirst(m.focus)}.</span>}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </section>
 
           <section className={styles.card} aria-labelledby="q-title">

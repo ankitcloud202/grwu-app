@@ -7,6 +7,7 @@ import { env } from "./env";
 import { presignedAgentUrl, URL_TTL_SECONDS } from "./agent";
 import { ownRehearsal, type Plan } from "./rehearsals";
 import { readJson, writeJson } from "./s3";
+import { countFillers, countWords } from "@/lib/coach";
 
 const SESSIONS_PER_DAY = 10;
 
@@ -26,7 +27,10 @@ type Transcript = {
   endedAt: string;
   durationSec: number;
   endReason?: string;
-  turns: { role: "user" | "persona"; text: string; startSec: number; endSec: number }[];
+  /** Who played the audience (a panel has several people). Older transcripts have none. */
+  audience?: { id: string; name: string; role: string }[];
+  /** speaker and name: which audience member said a persona line (panel rehearsals). */
+  turns: { role: "user" | "persona"; text: string; startSec: number; endSec: number; speaker?: string; name?: string }[];
 };
 
 /*
@@ -77,15 +81,13 @@ export async function startSession(caller: Caller, rehearsalId: string) {
 
 /* ---------- Feedback: Claude scores the transcript against the user's brief ---------- */
 
-const FILLERS = /\b(um+|uh+|erm+|ah+|like|you know|sort of|kind of|basically|actually|literally)\b/gi;
-
 /* Pace and fillers we can measure from the transcript; Claude does the judgement parts. */
 function deliveryMetrics(t: Transcript) {
   const userTurns = t.turns.filter((x) => x.role === "user");
-  const words = userTurns.reduce((n, x) => n + x.text.split(/\s+/).filter(Boolean).length, 0);
+  const words = userTurns.reduce((n, x) => n + countWords(x.text), 0);
   const speakingSec = userTurns.reduce((n, x) => n + Math.max(0, x.endSec - x.startSec), 0);
   const minutes = Math.max(speakingSec / 60, 1 / 60);
-  const fillers = userTurns.reduce((n, x) => n + (x.text.match(FILLERS)?.length ?? 0), 0);
+  const fillers = userTurns.reduce((n, x) => n + countFillers(x.text), 0);
   const longestTurnSec = userTurns.reduce((m, x) => Math.max(m, x.endSec - x.startSec), 0);
   return {
     wordsPerMinute: Math.round(words / minutes),
@@ -206,7 +208,7 @@ export async function finishSession(caller: Caller, sessionId: string) {
     const lines = transcript.turns
       .map(
         (t) =>
-          `[${Math.floor(t.startSec / 60)}:${String(Math.floor(t.startSec % 60)).padStart(2, "0")}] ${t.role === "user" ? "USER" : "PERSONA"}: ${t.text}`,
+          `[${Math.floor(t.startSec / 60)}:${String(Math.floor(t.startSec % 60)).padStart(2, "0")}] ${t.role === "user" ? "USER" : t.name ? `PERSONA (${t.name})` : "PERSONA"}: ${t.text}`,
       )
       .join("\n");
 

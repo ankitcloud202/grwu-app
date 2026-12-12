@@ -133,11 +133,11 @@
     <header>
       <p class="eyebrow">Solution architecture · AWS Amplify Gen 3, Amazon Bedrock AgentCore</p>
       <h1>GRWU <span class="badge">MVP</span></h1>
-      <p class="lede">This document gives the minimum architecture for GRWU. A person signs up, makes a team, and invites colleagues. Each team member then rehearses by voice with an AI persona.</p>
+      <p class="lede">This document gives the minimum architecture for GRWU. A person signs up, makes a team, and invites colleagues. Each team member then rehearses by voice with one to three AI people.</p>
       <dl class="control">
         <div><dt>Document</dt><dd>GRWU-ARC-002</dd></div>
-        <div><dt>Revision</dt><dd>C</dd></div>
-        <div><dt>Date</dt><dd>2026-12-11</dd></div>
+        <div><dt>Revision</dt><dd>D</dd></div>
+        <div><dt>Date</dt><dd>2026-12-12</dd></div>
         <div><dt>Region</dt><dd>us-east-1</dd></div>
         <div><dt>Language</dt><dd>ASD-STE100</dd></div>
       </dl>
@@ -149,6 +149,7 @@
       <div class="callout">
         <span class="tag">NOTE</span>
         <p>Revision C changes the app platform from Amplify Gen 2 to AWS Amplify Gen 3. Gen 3 gives hosting, a managed Postgres database, sign-in, and a Data API in one service. Next.js server routes replace the Lambda functions. The voice agent and its S3 bucket deploy with a separate AWS CDK app. This revision shows the system as it is built.</p>
+        <p>Revision D adds a panel. When the brief has more than one person in the meeting, the plan adds up to two more AI people. Each person has a different Nova Sonic voice. A voice cannot change during one Nova connection. Thus, the agent uses one connection for the person who speaks, and starts a new connection when a different person must speak. The agent selects the next person. The models do not select the next person. The live page shows a tile for each person, a tile for the coach, and a tile for the user.</p>
       </div>
       <div class="scope">
         <div class="in">
@@ -158,8 +159,8 @@
             <li>Each new user gets a personal team and becomes the team owner.</li>
             <li>The owner invites team members with a one-time invite link.</li>
             <li>Three rehearsal types: presentation, customer call, client dry run.</li>
-            <li>Upload one deck (PDF or PPTX) for each rehearsal.</li>
-            <li>One AI persona for each rehearsal.</li>
+            <li>Attach one file for each rehearsal: slides (PDF or PPTX) or notes (DOCX, TXT, or MD).</li>
+            <li>One to three AI people for each rehearsal. Each person has a different voice.</li>
             <li>Voice session with Nova 2.5 Sonic.</li>
             <li>Feedback with a readiness score and three fixes.</li>
             <li>Owner sees team activity and shared results.</li>
@@ -170,10 +171,10 @@
           <h3>Not in the MVP</h3>
           <ul>
             <li>Google sign-in, enterprise SSO (SAML, OIDC), SCIM.</li>
-            <li>Email verification and invite email. The owner copies the invite link.</li>
+            <li>Invite email. The owner copies the invite link.</li>
             <li>Audio recordings. The system keeps the transcript only.</li>
             <li>Agent memory across rehearsals.</li>
-            <li>Panel with more than one persona. Cascaded voice pipeline.</li>
+            <li>Cascaded voice pipeline. More than three AI people in one rehearsal.</li>
             <li>Calendar, CRM, Teams, and Slack integrations.</li>
             <li>Company content library and Knowledge Base.</li>
             <li>Payments. The MVP is a free pilot.</li>
@@ -267,8 +268,8 @@ flowchart LR
           <tr><td><strong>Data API</strong></td><td>Amplify Gen 3 Data API</td><td>Lets the browser read its own rows. Row level security applies to each request.</td></tr>
           <tr><td><strong>Files</strong></td><td>Amazon S3 (Amplify S3 integration)</td><td>Keeps decks, session briefs, and transcripts.</td></tr>
           <tr><td><strong>Server routes</strong></td><td>Amplify Gen 3 compute</td><td>Team and invite actions, deck upload URLs, rehearsal plan, session start, and feedback. Each route checks the session first.</td></tr>
-          <tr><td><strong>Persona agent</strong></td><td>AgentCore Runtime</td><td>Runs a Strands <code>BidiAgent</code> with Nova 2.5 Sonic. Each session runs in its own microVM.</td></tr>
-          <tr><td><strong>Live voice model</strong></td><td>Amazon Bedrock, Nova 2.5 Sonic</td><td>Hears the user and speaks for the persona.</td></tr>
+          <tr><td><strong>Persona agent</strong></td><td>AgentCore Runtime</td><td>Runs a Strands <code>BidiAgent</code> with Nova 2.5 Sonic for the person who speaks. Selects the next person in a panel. Each session runs in its own microVM.</td></tr>
+          <tr><td><strong>Live voice model</strong></td><td>Amazon Bedrock, Nova 2.5 Sonic</td><td>Hears the user and speaks for each AI person, with a different voice for each person.</td></tr>
           <tr><td><strong>Reasoning model</strong></td><td>Amazon Bedrock, Claude Sonnet 5.5</td><td>Makes the plan. Gives hard follow-up questions during the call. Writes the feedback.</td></tr>
           <tr><td><strong>Monitor</strong></td><td>Amplify Gen 3 logs, AgentCore Observability, CloudWatch</td><td>Records access logs, errors, latency, and model use.</td></tr>
         </tbody>
@@ -576,7 +577,7 @@ flowchart LR
       </table></div>
     </section>
 
-    <footer>GRWU-ARC-002 · Revision C · 2026-12-11 · Written in ASD-STE100 Simplified Technical English.</footer>
+    <footer>GRWU-ARC-002 · Revision D · 2026-12-12 · Written in ASD-STE100 Simplified Technical English.</footer>
   </main>
 </div>
 

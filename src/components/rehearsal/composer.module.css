@@ -1,9 +1,19 @@
-/* New rehearsal: a chat-style box that fits one screen. */
+/* New rehearsal: a chat-style box. First a centred box, then a thread with the box docked at the bottom. */
+
+/* AppShell main for this page: no bottom padding, the docked box keeps its own room. */
+.chatMain { padding-bottom: 0; }
+
 .wrap {
   max-width: 760px;
-  margin: clamp(8px, 4vh, 48px) auto 0;
+  margin: 0 auto;
+}
+
+/* ---------- First box ---------- */
+.hero {
+  margin-top: clamp(8px, 4vh, 48px);
   display: grid;
   gap: 18px;
+  padding-bottom: 48px;
 }
 .head { display: grid; gap: 8px; text-align: center; }
 .head p { margin: 0; }
@@ -61,6 +71,7 @@
   font: 400 var(--grwu-text-md) / 1.55 var(--grwu-font-sans);
 }
 .text::placeholder { color: color-mix(in srgb, var(--grwu-slate) 80%, transparent); }
+.text:disabled { cursor: not-allowed; }
 
 .file {
   justify-self: start;
@@ -109,6 +120,7 @@
 .tool:hover { background: var(--grwu-mist); }
 .tool:focus-within { outline: 2px solid var(--grwu-sky); outline-offset: 2px; }
 .tool input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.tool:has(input:disabled) { opacity: 0.45; cursor: not-allowed; }
 
 .segment {
   display: inline-flex;
@@ -161,9 +173,6 @@
 .send:hover:not(:disabled) { background: var(--grwu-ink-2); transform: translateY(-1px); }
 .send:disabled { opacity: 0.45; cursor: not-allowed; }
 
-.spin { animation: spin 0.8s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
-
 .status {
   margin: 0;
   min-height: 1.4em;
@@ -173,25 +182,25 @@
 }
 .error { color: var(--grwu-pink); font-weight: 500; }
 
-/* ---------- The conversation (after the first message) ---------- */
-.threadHead {
+/* ---------- The conversation ---------- */
+.threadTop {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: flex-end;
+  margin: -12px 0 12px;
 }
-.threadTitle {
-  margin: 0;
-  font: 300 var(--grwu-text-xl) / 1.1 var(--grwu-font-sans);
-  letter-spacing: -0.02em;
-}
+
 .thread {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 16px;
+  gap: 22px;
 }
+.thread > li { animation: turn-in 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes turn-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+
 .turnUser { display: flex; justify-content: flex-end; }
 .turnAi {
   display: grid;
@@ -199,136 +208,268 @@
   gap: 12px;
   align-items: start;
 }
-.avatar { display: block; padding-top: 4px; }
+.avatar { display: block; }
+.aiBody { min-width: 0; display: grid; justify-items: start; }
+.aiBody > * { justify-self: stretch; }
+.aiBody > button { justify-self: start; margin-top: 6px; }
+.aiText {
+  margin: 0;
+  padding-top: 4px;
+  color: var(--grwu-ink);
+  line-height: 1.55;
+}
 
 .bubble {
-  margin: 0;
-  max-width: min(560px, 88%);
-  padding: 12px 16px;
+  max-width: min(560px, 86%);
+  padding: 10px 14px;
   border-radius: var(--grwu-radius-md) var(--grwu-radius-md) 6px var(--grwu-radius-md);
   background: var(--grwu-mist);
   color: var(--grwu-ink);
   line-height: 1.5;
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-dl.bubble { display: grid; gap: 8px; white-space: normal; }
-.answerRow dt { font-size: var(--grwu-text-xs); color: var(--grwu-slate); }
-.answerRow dd { margin: 2px 0 0; font-weight: 500; }
+.bubble p { margin: 0; white-space: pre-wrap; }
+
+.answers { margin: 0; display: grid; gap: 8px; }
+.answers dt { font-size: var(--grwu-text-xs); line-height: 1.35; color: var(--grwu-slate); }
+.answers dd { margin: 1px 0 0; }
+.answers dd[data-skipped] { color: var(--grwu-slate); }
+
+.fileTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  margin-top: 6px;
+  padding: 4px 10px;
+  border-radius: var(--grwu-radius-pill);
+  background: var(--grwu-white);
+  font-size: var(--grwu-text-xs);
+}
+.fileTag span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bubble > .fileTag:first-child { margin-top: 0; }
 
 .thinking {
   margin: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 0;
-  color: var(--grwu-slate);
+  padding-top: 5px;
   font-size: var(--grwu-text-sm);
+  color: var(--grwu-slate);
+}
+/* A soft sheen runs across the status text while Claude works. */
+.shimmer {
+  background: linear-gradient(90deg, var(--grwu-slate) 0%, var(--grwu-slate) 40%, var(--grwu-ink) 50%, var(--grwu-slate) 60%, var(--grwu-slate) 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 2.4s linear infinite;
+}
+@keyframes shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -150% 0; }
 }
 
-/* Claude's questions */
-.askCard,
-.askDone {
+/* ---------- Claude's questions: one at a time ---------- */
+.qCard,
+.brief {
+  margin-top: 12px;
   display: grid;
-  gap: 16px;
+  gap: 14px;
   padding: 16px;
   border-radius: var(--grwu-radius-md);
   background: var(--grwu-white);
-  border: 1px solid color-mix(in srgb, var(--grwu-slate) 22%, transparent);
+  border: 1px solid color-mix(in srgb, var(--grwu-slate) 18%, transparent);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--grwu-ink) 5%, transparent),
+    0 18px 48px -30px color-mix(in srgb, var(--grwu-ink) 40%, transparent);
 }
-.askCard { box-shadow: 0 12px 40px -24px color-mix(in srgb, var(--grwu-ink) 45%, transparent); }
-.askDone { gap: 8px; color: var(--grwu-slate); font-size: var(--grwu-text-sm); }
-.askDone ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
-.askIntro { margin: 0; color: var(--grwu-ink); line-height: 1.5; }
 
-.question {
-  border: 0;
-  margin: 0;
-  padding: 0;
-  min-width: 0;
-  display: grid;
-  gap: 10px;
+/* The card itself takes focus (for the number keys); the options show their own focus ring. */
+.qCard:focus { outline: none; }
+
+.qSteps { display: flex; gap: 4px; }
+.qSteps i {
+  flex: 1;
+  height: 3px;
+  border-radius: var(--grwu-radius-pill);
+  background: color-mix(in srgb, var(--grwu-slate) 16%, transparent);
+  transition: background-color 0.3s;
 }
-.questionPrompt {
+.qSteps i[data-on] { background: var(--grwu-sky); }
+
+.qHead {
   display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
-  padding: 0;
-  font-weight: 500;
-  line-height: 1.4;
+  min-height: 24px;
 }
-.questionNum {
-  display: inline-grid;
+.qBack {
+  display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
+  border: 0;
   border-radius: 50%;
   background: var(--grwu-mist);
-  font: 500 var(--grwu-text-xs) / 1 var(--grwu-font-mono);
+  color: var(--grwu-ink);
+  cursor: pointer;
 }
-.questionHint {
+.qBack:hover { background: var(--grwu-sky-soft); }
+.qCount {
   font: 500 var(--grwu-text-xs) / 1 var(--grwu-font-mono);
-  color: var(--grwu-slate);
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  color: var(--grwu-slate);
+}
+.qLink {
+  margin-left: auto;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: var(--grwu-slate);
+  font: 500 var(--grwu-text-xs) / 1 var(--grwu-font-sans);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--grwu-slate) 40%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.qLink:hover { color: var(--grwu-ink); }
+
+.qBody {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 12px;
+  animation: turn-in 0.28s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.qPrompt {
+  padding: 0;
+  color: var(--grwu-ink);
+  font: 400 1.125rem / 1.35 var(--grwu-font-sans);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
 }
 
-.options { display: flex; flex-wrap: wrap; gap: 8px; }
-.option {
+.qOptions { display: grid; gap: 6px; }
+.qOption {
   position: relative;
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 16px;
   align-items: center;
-  min-height: 40px;
-  padding: 8px 14px;
-  border-radius: var(--grwu-radius-pill);
-  border: 1px solid color-mix(in srgb, var(--grwu-slate) 26%, transparent);
+  gap: 12px;
+  min-height: 46px;
+  padding: 9px 12px;
+  border-radius: var(--grwu-radius-sm);
+  border: 1px solid color-mix(in srgb, var(--grwu-slate) 16%, transparent);
   background: var(--grwu-white);
-  color: var(--grwu-ink);
-  font-size: var(--grwu-text-sm);
-  line-height: 1.3;
   cursor: pointer;
-  transition: background-color 0.15s, border-color 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s;
 }
-.option:hover { background: var(--grwu-mist); }
-.option[data-on] { background: var(--grwu-sky-soft); border-color: var(--grwu-sky); }
-/* The real radio or checkbox stays in the page for keyboards and screen readers. */
-.option input {
+.qOption:hover {
+  background: color-mix(in srgb, var(--grwu-mist) 60%, var(--grwu-white));
+  border-color: color-mix(in srgb, var(--grwu-slate) 28%, transparent);
+}
+.qOption[data-on] {
+  background: color-mix(in srgb, var(--grwu-sky-soft) 50%, var(--grwu-white));
+  border-color: color-mix(in srgb, var(--grwu-sky) 65%, transparent);
+}
+/* The real radio or checkbox covers the row: keyboards and screen readers use it. */
+.qOption > input[type="radio"],
+.qOption > input[type="checkbox"] {
   position: absolute;
   inset: 0;
   margin: 0;
   opacity: 0;
   cursor: pointer;
 }
-.option:has(input:focus-visible) { outline: 2px solid var(--grwu-sky); outline-offset: 2px; }
+.qOption:has(> input[type="radio"]:focus-visible),
+.qOption:has(> input[type="checkbox"]:focus-visible) {
+  outline: 2px solid var(--grwu-sky);
+  outline-offset: 2px;
+}
+.qKey {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--grwu-slate) 26%, transparent);
+  background: var(--grwu-white);
+  color: var(--grwu-slate);
+  font: 500 11px / 1 var(--grwu-font-mono);
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+.qOption[data-on] .qKey {
+  background: var(--grwu-ink);
+  border-color: var(--grwu-ink);
+  color: var(--grwu-white);
+}
+.qLabel { font-size: 0.9375rem; line-height: 1.35; color: var(--grwu-ink); }
+.qTick {
+  color: var(--grwu-ink);
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 0.15s, transform 0.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.qOption[data-on] .qTick { opacity: 1; transform: none; }
 
-.answerText {
+/* The last row: type your own answer. */
+.qOwnRow { grid-template-columns: 22px minmax(0, 1fr); cursor: text; }
+.qOwnRow:focus-within {
+  border-color: var(--grwu-sky);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--grwu-sky) 16%, transparent);
+}
+.qOwn {
   width: 100%;
-  height: 44px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--grwu-ink);
+  font: 400 0.9375rem / 1.35 var(--grwu-font-sans);
+}
+.qOwn::placeholder,
+.qText::placeholder { color: color-mix(in srgb, var(--grwu-slate) 80%, transparent); }
+
+.qText {
+  width: 100%;
+  height: 48px;
   padding: 0 14px;
   border-radius: var(--grwu-radius-sm);
-  border: 1px solid color-mix(in srgb, var(--grwu-slate) 30%, transparent);
+  border: 1px solid color-mix(in srgb, var(--grwu-slate) 26%, transparent);
   background: var(--grwu-white);
   color: var(--grwu-ink);
   font: 400 var(--grwu-text-md) / 1 var(--grwu-font-sans);
 }
-.answerText:focus { outline: none; border-color: var(--grwu-sky); box-shadow: 0 0 0 3px color-mix(in srgb, var(--grwu-sky) 18%, transparent); }
+.qText:focus {
+  outline: none;
+  border-color: var(--grwu-sky);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--grwu-sky) 16%, transparent);
+}
 
-/* Continue stays in view while answering a long list on a phone. */
-.askBar {
-  position: sticky;
-  bottom: 0;
+.qFoot {
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  gap: 8px;
-  margin: 0 -16px -16px;
-  padding: 12px 16px;
-  border-top: 1px solid color-mix(in srgb, var(--grwu-slate) 14%, transparent);
-  border-radius: 0 0 var(--grwu-radius-md) var(--grwu-radius-md);
-  background: var(--grwu-white);
+  gap: 6px;
 }
-.askBar .send { margin-left: 0; }
+.qNext {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 14px 0 16px;
+  border: 0;
+  border-radius: var(--grwu-radius-pill);
+  background: var(--grwu-ink);
+  color: var(--grwu-white);
+  font: 500 var(--grwu-text-sm) / 1 var(--grwu-font-sans);
+  cursor: pointer;
+  transition: background-color 0.2s, transform 0.15s;
+}
+.qNext:hover { background: var(--grwu-ink-2); }
+.qNext:active { transform: scale(0.98); }
 
 .ghost {
   display: inline-flex;
@@ -346,22 +487,149 @@ dl.bubble { display: grid; gap: 8px; white-space: normal; }
 .ghost:hover:not(:disabled) { background: var(--grwu-mist); color: var(--grwu-ink); }
 .ghost:disabled { opacity: 0.45; cursor: not-allowed; }
 
-/* Phones: the deck button keeps only its icon; Prep me fills the last row. */
+/* The gentle ask for slides or notes, under the questions. */
+.nudge {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 10px 10px 10px 14px;
+  border-radius: var(--grwu-radius-sm);
+  border: 1px dashed color-mix(in srgb, var(--grwu-slate) 32%, transparent);
+  color: var(--grwu-slate);
+  font-size: var(--grwu-text-sm);
+  line-height: 1.4;
+}
+.nudge > span { flex: 1 1 220px; }
+.nudge b { color: var(--grwu-ink); font-weight: 500; }
+.nudgeBtn {
+  height: 30px;
+  padding: 0 14px;
+  border-radius: var(--grwu-radius-pill);
+  border: 1px solid color-mix(in srgb, var(--grwu-slate) 26%, transparent);
+  background: var(--grwu-white);
+  color: var(--grwu-ink);
+  font: 500 var(--grwu-text-sm) / 1 var(--grwu-font-sans);
+  cursor: pointer;
+}
+.nudgeBtn:hover { background: var(--grwu-mist); }
+
+/* The brief, when Claude has what it needs. */
+.briefList { margin: 0; display: grid; gap: 10px; }
+.briefList > div {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+}
+.briefList dt {
+  font: 500 11px / 1.4 var(--grwu-font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--grwu-slate);
+}
+.briefList dd { margin: 0; color: var(--grwu-ink); line-height: 1.45; }
+.briefKind {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: var(--grwu-radius-pill);
+  background: var(--grwu-mist);
+  color: var(--grwu-slate);
+  font-size: var(--grwu-text-xs);
+  vertical-align: 1px;
+}
+.briefFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--grwu-slate) 12%, transparent);
+}
+.briefFoot .ghost { margin-left: -12px; }
+.briefFile {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--grwu-text-sm);
+  color: var(--grwu-ink);
+}
+
+/* ---------- The docked box ---------- */
+.dock {
+  position: fixed;
+  z-index: 15;
+  inset-inline: 0;
+  bottom: 0;
+  padding: 28px max(20px, env(safe-area-inset-right, 0px)) max(14px, env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px));
+  /* The thread fades out under the box. */
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--grwu-white) 0%, transparent), var(--grwu-white) 28px);
+  pointer-events: none;
+}
+.dock > * {
+  max-width: 760px;
+  margin-inline: auto;
+  pointer-events: auto;
+}
+.docked { gap: 4px; padding: 8px 8px 8px 12px; }
+.docked .text { min-height: 26px; padding: 8px 4px 4px; }
+.docked .bar { flex-wrap: nowrap; gap: 4px; }
+.docked .tool { padding: 0 10px; }
+.docked .selectWrap select { height: 34px; padding: 0 10px; }
+.sendRound {
+  margin-left: auto;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--grwu-ink);
+  color: var(--grwu-white);
+  cursor: pointer;
+  transition: background-color 0.2s, opacity 0.2s;
+}
+.sendRound:hover:not(:disabled) { background: var(--grwu-ink-2); }
+.sendRound:disabled { opacity: 0.3; cursor: not-allowed; }
+.dockNote {
+  margin: 6px auto 0;
+  text-align: center;
+  font-size: var(--grwu-text-xs);
+  color: var(--grwu-pink);
+  font-weight: 500;
+}
+
+.spin { animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Phones: the attach button keeps only its icon; Prep me fills the last row. */
 @media (max-width: 520px) {
   .toolText { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .send { flex: 1 0 100%; justify-content: center; margin-left: 0; }
-  /* The question card: Skip and Continue share one row; the form gets the full width. */
-  .askBar { flex-wrap: nowrap; }
-  .askBar .ghost { flex: none; }
-  .askBar .send { flex: 1 1 auto; }
   .turnAi { grid-template-columns: minmax(0, 1fr); }
   .turnAi .avatar { display: none; }
+  .qCard,
+  .brief { padding: 14px; }
+  .qOption { min-height: 48px; }
+  .briefList > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .docked .selectWrap select { padding: 0 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .spin { animation: none; }
+  .spin,
+  .shimmer,
+  .thread > li,
+  .qBody { animation: none; }
+  .shimmer { color: var(--grwu-slate); background: none; }
   .send,
   .chip,
-  .option,
+  .qOption,
+  .qTick,
+  .qNext,
   .composer { transition: none; }
 }

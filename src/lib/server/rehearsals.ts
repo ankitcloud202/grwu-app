@@ -7,6 +7,7 @@ import { claudeJson } from "./claude";
 import { deckText } from "./deck-text";
 import { deckUploadUrl, readBytes } from "./s3";
 import { ensureMembership } from "./team";
+import { MAX_PANEL, pickVoice, VOICE_IDS, VOICES, type PanelMember, type VoiceId } from "@/lib/panel";
 
 export type Plan = {
   personaName: string;
@@ -16,6 +17,10 @@ export type Plan = {
   hardQuestions: string[];
   deckSummary: string;
   keyMessages: string[];
+  /** The lead persona's Nova Sonic voice. Plans made before voices existed have none. */
+  voice?: VoiceId;
+  /** Other people in the room, for a meeting with several people. Empty or missing for one-to-one. */
+  panel?: PanelMember[];
 };
 
 export type RehearsalRow = {
@@ -36,9 +41,13 @@ export type RehearsalRow = {
 };
 
 const TYPES = ["PRESENTATION", "CUSTOMER_CALL", "CLIENT_DRY_RUN"] as const;
+/* What people can attach: slides, or notes (Word, plain text, Markdown). deck-text.ts reads them all. */
 const DECK_TYPES: Record<string, string> = {
   pdf: "application/pdf",
   pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  txt: "text/plain",
+  md: "text/markdown",
 };
 
 const text = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
@@ -62,7 +71,7 @@ export async function deckUpload(caller: Caller, fileName: unknown) {
   const name = text(fileName, 200);
   const ext = name.toLowerCase().split(".").pop() ?? "";
   const contentType = DECK_TYPES[ext];
-  if (!contentType) throw new ApiError("BAD_DECK", "Use a PDF or PPTX deck.");
+  if (!contentType) throw new ApiError("BAD_DECK", "Attach a PDF, PPTX, DOCX, TXT or MD file.");
   const key = `decks/${caller.id}/${randomUUID()}.${ext}`;
   return { key, contentType, url: await deckUploadUrl(key, contentType) };
 }
@@ -114,7 +123,8 @@ export async function createRehearsal(caller: Caller, input: Record<string, unkn
   Like Vercel's json-render, the questions are JSON limited to a small catalogue of controls
   (single choice, multiple choice, short text), so the page renders them as a form and Claude
   can never inject other UI. At most MAX_ROUNDS rounds of questions; then the brief is built
-  from the best guess.
+  from the best guess. The page saves the brief itself (POST /api/rehearsals), so it can first
+  show it and ask for slides or notes when none are attached.
 */
 export const MAX_ROUNDS = 2;
 const MAX_QUESTIONS = 3;
@@ -186,13 +196,15 @@ How to ask:
 - Ask at most 3 questions, the most important first. One short question each.
 - Prefer choices. Give 3 to 5 short options written for their situation, phrased as answers they could pick.
   Use "multi" when several answers can be true (for example the points to land). Set allowOther to true.
-- Never add catch-all options such as "Other", "Something else", "Not sure" or "None": the page adds them.
+- Never add catch-all options such as "Other", "Something else", "Not sure" or "None": the page adds a box
+  to type their own answer and a Skip button.
 - Use "text" only when you cannot suggest sensible options; then give a helpful placeholder.
 - Write like a calm coach: short, plain, friendly. No jargon. Many people do not know what to say, so make it easy to pick.
 
 When to stop:
 - If you know who is in the room and what the user needs from the meeting, set ready to true and ask nothing.
-- An answer of "Not sure" or "(skipped)" means: use a sensible default for that, do not ask again.
+- An answer of "(skipped)" means: use a sensible default for that, do not ask again.
+- Answers can also be free text in their own words, or a change to the brief. Use them as they are.
 
 Meeting type, when <type> is not given: PRESENTATION for anyone inside their own company (their manager,
 leadership, a board, colleagues), CUSTOMER_CALL for a buyer, user or customer, CLIENT_DRY_RUN for a client's
@@ -221,7 +233,7 @@ export type IntakeQuestion = {
 
 type Intake = { ready: boolean; intro: string; questions: IntakeQuestion[]; brief: Brief };
 
-/* The page adds "Other" and "Not sure" itself, so drop Claude's own versions. */
+/* The page has its own "type your answer" row and Skip button, so drop Claude's catch-alls. */
 const CATCH_ALL = /^(other|something else|not sure|none|n\/a|i don'?t know)\b/i;
 
 /* Keeps Claude's form inside the limits the page is built for. */
@@ -252,11 +264,15 @@ function cleanQuestions(questions: IntakeQuestion[]): IntakeQuestion[] {
 
 type Answer = { prompt: string; answer: string };
 
+/* Up to this many answers per conversation: the form answers plus anything typed in the box. */
+const MAX_ANSWERS = 12;
+
 /*
   One step of the intake. Returns { status: "ask", intro, questions } or, once Claude has enough
-  (or the rounds run out, or the user skips), creates the rehearsal and returns { status: "created", id }.
+  (or the rounds run out, or the user skips), { status: "ready", brief }. Nothing is saved here.
+  The caller argument keeps the route signed-in only.
 */
-export async function intakeRehearsal(caller: Caller, input: Record<string, unknown>) {
+export async function intakeRehearsal(_caller: Caller, input: Record<string, unknown>) {
   const description = text(input.description, 4000);
   if (description.length < 12) {
     throw new ApiError("BAD_INPUT", "Tell us a little about the meeting first.");
@@ -264,7 +280,7 @@ export async function intakeRehearsal(caller: Caller, input: Record<string, unkn
   const hint = TYPES.includes(input.type as (typeof TYPES)[number]) ? (input.type as string) : "";
   const answers: Answer[] = Array.isArray(input.answers)
     ? (input.answers as Answer[])
-        .slice(0, MAX_QUESTIONS * MAX_ROUNDS)
+        .slice(-MAX_ANSWERS)
         .map((a) => ({ prompt: text(a?.prompt, 140), answer: text(a?.answer, 600) || "(skipped)" }))
         .filter((a) => a.prompt)
     : [];
@@ -296,17 +312,16 @@ export async function intakeRehearsal(caller: Caller, input: Record<string, unkn
     return { status: "ask" as const, round: round + 1, intro: text(intake.intro, 200), questions };
   }
 
-  const brief = intake.brief;
-  const created = await createRehearsal(caller, {
-    ...brief,
-    type: TYPES.includes(brief.type) ? brief.type : hint || "PRESENTATION",
-    audienceRole: text(brief.audienceRole, 200) || "Meeting lead",
-    title: text(brief.title, 200) || "My rehearsal",
-    difficulty: input.difficulty,
-    timeSlotMin: input.timeSlotMin,
-    deckKey: input.deckKey,
-  });
-  return { status: "created" as const, id: created.id };
+  const b: Partial<Brief> = intake.brief ?? {};
+  const brief: Brief = {
+    title: text(b.title, 200) || "My rehearsal",
+    type: b.type && TYPES.includes(b.type) ? b.type : ((hint || "PRESENTATION") as Brief["type"]),
+    audienceRole: text(b.audienceRole, 200) || "Meeting lead",
+    concern: text(b.concern, 1000),
+    goal: text(b.goal, 1000),
+    keyMessages: (Array.isArray(b.keyMessages) ? b.keyMessages : []).map((m) => text(m, 300)).filter(Boolean).slice(0, 5),
+  };
+  return { status: "ready" as const, brief };
 }
 
 /* ---------- Plan: Claude writes the persona the voice agent plays ---------- */
@@ -314,9 +329,20 @@ export async function intakeRehearsal(caller: Caller, input: Record<string, unkn
 const PLAN_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["personaName", "personaRole", "personaPrompt", "openingLine", "hardQuestions", "deckSummary", "keyMessages"],
+  required: [
+    "personaName",
+    "personaRole",
+    "voice",
+    "personaPrompt",
+    "openingLine",
+    "hardQuestions",
+    "deckSummary",
+    "keyMessages",
+    "panel",
+  ],
   properties: {
-    personaName: { type: "string", description: "A realistic first name for the persona." },
+    personaName: { type: "string", description: "A realistic first name for the persona, one that fits the voice." },
+    voice: { type: "string", enum: VOICE_IDS, description: "The persona's voice." },
     personaRole: { type: "string", description: "The persona's job title, short." },
     personaPrompt: {
       type: "string",
@@ -327,6 +353,26 @@ const PLAN_SCHEMA = {
     hardQuestions: { type: "array", items: { type: "string" }, description: "Exactly 5 hard, specific questions." },
     deckSummary: { type: "string", description: "Up to 250 words: the deck's argument, key numbers, and weak spots." },
     keyMessages: { type: "array", items: { type: "string" }, description: "The messages the user must land, cleaned up." },
+    panel: {
+      type: "array",
+      description: `The other people in the room, only when the brief puts more than one person in the meeting. Empty for a one-to-one meeting. At most ${MAX_PANEL}.`,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["name", "role", "voice", "focus", "prompt"],
+        properties: {
+          name: { type: "string", description: "A realistic first name that fits the voice." },
+          role: { type: "string", description: "Their job title, short." },
+          voice: { type: "string", enum: VOICE_IDS, description: "A voice nobody else in the room has." },
+          focus: { type: "string", description: "What they push on, in a few words, different from everyone else." },
+          prompt: {
+            type: "string",
+            description:
+              "Second-person system prompt for a voice model playing this person: who they are, what they care about, how they speak, how hard to push.",
+          },
+        },
+      },
+    },
   },
 };
 
@@ -337,11 +383,21 @@ const TYPE_LABEL: Record<string, string> = {
 };
 
 const PLAN_SYSTEM = `You prepare realistic rehearsal partners for GRWU, a voice rehearsal product.
-The user will speak with a voice AI that plays one audience member. You write the plan that voice AI follows.
-Make the persona believable and specific to the brief. Match the requested difficulty:
+The user speaks out loud with voice AIs that play the people in the meeting. You write the plan they follow.
+
+Who is in the room:
+- The persona is the person the user most needs to convince: the most senior or the most sceptical.
+- When the brief puts more than one person in the meeting (for example a board, a buying committee, or
+  "the CFO and procurement"), add up to ${MAX_PANEL} more people in panel, each with a different role and focus.
+- For a one-to-one meeting, panel is empty. Never add people the brief does not suggest.
+
+Voices: every person gets a different voice, and a first name that fits it.
+${VOICE_IDS.map((v) => `- ${v}: ${VOICES[v]}`).join("\n")}
+
+Make every person believable and specific to the brief. Match the requested difficulty:
 1 = friendly and patient, 3 = professional and probing, 5 = sceptical, impatient, interrupts weak answers.
 Hard questions must target the real weak spots in the deck and the brief, not generic questions.
-Write in plain English. Never invent facts about the user's company beyond what the brief and deck say.`;
+Write in plain English without dashes. Never invent facts about the user's company beyond what the brief and deck say.`;
 
 /*
   Makes the plan. A request to the app's compute is cut off at 60 seconds, but the work goes on
@@ -377,6 +433,19 @@ export async function makePlan(caller: Caller, id: string) {
       maxTokens: 8000,
     });
     plan.hardQuestions = plan.hardQuestions.slice(0, 5);
+    // Everyone gets their own valid voice, whatever Claude picked.
+    const used = new Set<VoiceId>();
+    plan.voice = pickVoice(plan.voice, used);
+    plan.panel = (Array.isArray(plan.panel) ? plan.panel : [])
+      .filter((m) => m && text(m.name, 40) && text(m.role, 80))
+      .slice(0, MAX_PANEL)
+      .map((m) => ({
+        name: text(m.name, 40),
+        role: text(m.role, 80),
+        voice: pickVoice(m.voice, used),
+        focus: text(m.focus, 200),
+        prompt: text(m.prompt, 3000),
+      }));
 
     must(
       await db.from("rehearsals").update({ plan_status: "READY", plan, updated_at: new Date().toISOString() }).eq("id", r.id).select("id"),

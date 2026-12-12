@@ -3,7 +3,10 @@ import JSZip from "jszip";
 
 const MAX_CHARS = 60_000;
 
-/** Plain text from a PDF or PPTX deck, slide by slide, trimmed to a size that fits the prompt. */
+/**
+ * Plain text from what the user attached, trimmed to a size that fits the prompt:
+ * slides (PDF, PPTX) slide by slide, or notes (DOCX, TXT, MD).
+ */
 export async function deckText(bytes: Uint8Array, key: string): Promise<string> {
   const lower = key.toLowerCase();
   let text = "";
@@ -23,8 +26,19 @@ export async function deckText(bytes: Uint8Array, key: string): Promise<string> 
       parts.push(`--- Slide ${i + 1} ---\n${decode(words.join(" "))}`);
     }
     text = parts.join("\n\n");
+  } else if (lower.endsWith(".docx")) {
+    const zip = await JSZip.loadAsync(bytes);
+    const xml = (await zip.file("word/document.xml")?.async("string")) ?? "";
+    // One line per paragraph; the words sit in <w:t> runs.
+    text = xml
+      .split(/<\/w:p>/)
+      .map((p) => decode([...p.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g)].map((m) => m[1]).join("")).trim())
+      .filter(Boolean)
+      .join("\n");
+  } else if (lower.endsWith(".txt") || lower.endsWith(".md")) {
+    text = new TextDecoder("utf-8").decode(bytes).trim();
   } else {
-    throw new Error("Unsupported deck type. Use PDF or PPTX.");
+    throw new Error("Unsupported file type. Use PDF, PPTX, DOCX, TXT or MD.");
   }
   return text.length > MAX_CHARS ? `${text.slice(0, MAX_CHARS)}\n[Deck text shortened]` : text;
 }
