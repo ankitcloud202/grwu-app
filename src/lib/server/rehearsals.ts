@@ -191,6 +191,8 @@ What a good rehearsal needs:
 4. The points the user must land.
 
 How to ask:
+- If the message has no meeting in it (for example just "hi"), greet them back in the intro, warmly and
+  briefly, and ask the basics: what kind of meeting, who is in the room, and what they need from it.
 - Ask only about what is missing or too vague to rehearse. Never ask about anything they already said.
 - Never ask about the meeting length, the difficulty, or slides: the page has controls for those.
 - Ask at most 3 questions, the most important first. One short question each.
@@ -274,8 +276,8 @@ const MAX_ANSWERS = 12;
 */
 export async function intakeRehearsal(_caller: Caller, input: Record<string, unknown>) {
   const description = text(input.description, 4000);
-  if (description.length < 12) {
-    throw new ApiError("BAD_INPUT", "Tell us a little about the meeting first.");
+  if (!description) {
+    throw new ApiError("BAD_INPUT", "Tell us about the meeting first.");
   }
   const hint = TYPES.includes(input.type as (typeof TYPES)[number]) ? (input.type as string) : "";
   const answers: Answer[] = Array.isArray(input.answers)

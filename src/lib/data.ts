@@ -105,11 +105,7 @@ export function clearPendingInvite() {
   }
 }
 
-export const TYPE_LABEL: Record<string, string> = {
-  PRESENTATION: "Presentation",
-  CUSTOMER_CALL: "Customer call",
-  CLIENT_DRY_RUN: "Client dry run",
-};
+export { TYPE_LABEL } from "./labels";
 
 /* ---------- Rows read through the Data API (snake_case columns, camelCase in the app) ---------- */
 

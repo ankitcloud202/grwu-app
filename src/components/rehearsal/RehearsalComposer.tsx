@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowClockwise,
@@ -8,6 +8,8 @@ import {
   ArrowRight,
   ArrowUp,
   Check,
+  Clock,
+  Gauge,
   Handshake,
   Paperclip,
   PhoneCall,
@@ -15,8 +17,10 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { LogoMark } from "@/components/brand/Logo";
+import { ParrotPeek } from "@/components/brand/ParrotPeek";
 import { api } from "@/lib/data";
 import styles from "@/components/app/app.module.css";
+import { Dropdown, type Choice } from "./Dropdown";
 import { IntakeQuestions, SKIPPED, type Answer, type Question } from "./IntakeQuestions";
 import local from "./composer.module.css";
 
@@ -28,8 +32,9 @@ import local from "./composer.module.css";
   3. With no slides or notes attached, the page asks for them once: under the questions, or
      with the brief. Then it saves the rehearsal (POST /api/rehearsals), builds the persona
      (POST /api/rehearsals/:id/plan) and opens the rehearsal.
-  After the first message the box docks at the bottom, like a chat app. Type there to answer in
-  your own words or change the brief. The attach button is always in the box.
+  The box is docked at the bottom from the start, like a chat app: the same place for the first
+  message, for answers in your own words, and for changes to the brief. It always holds the
+  attach button and the difficulty and length menus.
 */
 
 const TYPES = [
@@ -39,13 +44,13 @@ const TYPES = [
 ] as const;
 type TypeId = (typeof TYPES)[number]["id"];
 
-const LEVELS = [
-  { value: 1, label: "Friendly" },
-  { value: 3, label: "Probing" },
-  { value: 5, label: "Tough" },
-] as const;
+const LEVELS: Choice<number>[] = [
+  { value: 1, label: "Friendly", hint: "Patient and warm. Good for a first run." },
+  { value: 3, label: "Balanced", hint: "Fair and professional. Asks follow-ups." },
+  { value: 5, label: "Tough", hint: "Sceptical. Pushes back and interrupts." },
+];
 
-const LENGTHS = [15, 30, 45, 60];
+const LENGTHS: Choice<number>[] = [15, 30, 45, 60].map((m) => ({ value: m, label: `${m} min` }));
 const MAX_BYTES = 20 * 1024 * 1024;
 const FILE_TYPES = /\.(pdf|pptx|docx|txt|md)$/i;
 const ACCEPT = [
@@ -97,7 +102,8 @@ function FileTag({ name }: { name: string }) {
   );
 }
 
-export function RehearsalComposer() {
+/** greeting: the hello above the question (the page streams it in with the user's name). */
+export function RehearsalComposer({ greeting }: { greeting?: ReactNode }) {
   const router = useRouter();
   const box = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -114,6 +120,8 @@ export function RehearsalComposer() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [saved, setSaved] = useState(false);
   const [dockHeight, setDockHeight] = useState(0);
+  // The parrot peeks over the box until the user first clicks into it or there is text in it.
+  const [peekDone, setPeekDone] = useState(false);
 
   // What the async steps read when they run (state in their closures can be stale).
   const desc = useRef("");
@@ -319,7 +327,8 @@ export function RehearsalComposer() {
     e.preventDefault();
     if (busy) return;
     const d = text.trim();
-    if (d.length < 12) return setNotice("Tell us a little about the meeting first.");
+    // Any first message works, even "hi": Claude greets back and asks what the meeting is.
+    if (!d) return;
     desc.current = d;
     hint.current = type;
     answers.current = [];
@@ -378,57 +387,104 @@ export function RehearsalComposer() {
     requestAnimationFrame(() => box.current?.focus());
   }
 
-  /* ---------- Pieces shared by the first box and the docked box ---------- */
+  /* ---------- The box, docked at the bottom from the start ---------- */
 
-  const attachButton = (
-    <label className={local.tool} title="Attach slides or notes: PDF, PPTX, DOCX, TXT or MD, up to 20 MB">
-      <Paperclip size={18} aria-hidden="true" />
-      <span className={local.toolText}>Attach</span>
-      <input
-        ref={picker}
-        type="file"
-        accept={ACCEPT}
-        onChange={(e) => onFile(e.target.files?.[0] ?? null)}
-        disabled={saved}
-        aria-label="Attach slides or notes"
-      />
-    </label>
-  );
+  const placeholder = !started
+    ? "Describe the meeting: who is in the room, and what you need from it"
+    : saved
+      ? "Building your audience…"
+      : pending?.role === "ask"
+        ? "Or reply in your own words"
+        : pending?.role === "ready"
+          ? "Anything to change? Tell me here"
+          : "Add more detail";
 
-  const attachment = file && (
-    <div className={local.file}>
-      <Paperclip size={16} aria-hidden="true" />
-      <span>{file.name}</span>
-      <button type="button" onClick={() => setFile(null)} aria-label={`Remove ${file.name}`} disabled={busy}>
-        <X size={14} aria-hidden="true" />
-      </button>
+  const dockBox = (
+    <div ref={dock} className={local.dock}>
+      <div className={local.boxWrap}>
+        {!started && <ParrotPeek className={local.peek} stopped={peekDone || !!text.trim()} outlined />}
+        <form className={`${local.composer} ${local.docked}`} onSubmit={started ? send : begin}>
+          {file && (
+            <div className={local.file}>
+              <Paperclip size={16} aria-hidden="true" />
+              <span>{file.name}</span>
+              <button type="button" onClick={() => setFile(null)} aria-label={`Remove ${file.name}`} disabled={busy}>
+                <X size={14} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+          <label className="sr-only" htmlFor="message">
+            {started ? "Message" : "Describe the meeting"}
+          </label>
+          <textarea
+            id="message"
+            ref={box}
+            className={local.text}
+            rows={started ? 1 : 2}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={onKeyDown}
+            onFocus={() => setPeekDone(true)}
+            disabled={saved}
+            placeholder={placeholder}
+          />
+          <div className={local.bar}>
+            <label className={local.tool} title="Attach slides or notes: PDF, PPTX, DOCX, TXT or MD, up to 20 MB">
+              <Paperclip size={18} aria-hidden="true" />
+              <input
+                ref={picker}
+                type="file"
+                accept={ACCEPT}
+                onChange={(e) => onFile(e.target.files?.[0] ?? null)}
+                disabled={saved}
+                aria-label="Attach slides or notes"
+              />
+            </label>
+            <Dropdown
+              label="How tough"
+              icon={<Gauge size={16} aria-hidden="true" />}
+              value={difficulty}
+              choices={LEVELS}
+              onChange={setDifficulty}
+              disabled={saved}
+              menuWidth={292}
+            />
+            <Dropdown
+              label="Meeting length"
+              icon={<Clock size={16} aria-hidden="true" />}
+              value={timeSlot}
+              choices={LENGTHS}
+              onChange={setTimeSlot}
+              disabled={saved}
+            />
+            <button
+              type="submit"
+              className={local.sendRound}
+              aria-label={started ? "Send" : "Prep me"}
+              title={started ? "Send" : "Prep me"}
+              disabled={busy || saved || (!text.trim() && !(started && file))}
+            >
+              <ArrowUp size={18} weight="bold" aria-hidden="true" />
+            </button>
+          </div>
+        </form>
+      </div>
+      {notice && (
+        <p className={local.dockNote} role="status">
+          {notice}
+        </p>
+      )}
     </div>
   );
 
-  const lengthSelect = (
-    <label className={local.selectWrap}>
-      <span className="sr-only">Meeting length</span>
-      <select value={timeSlot} onChange={(e) => setTimeSlot(Number(e.target.value))} disabled={saved}>
-        {LENGTHS.map((m) => (
-          <option key={m} value={m}>
-            {m} min
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-
-  if (!started) {
-    return (
-      <div className={local.wrap}>
-        <div className={local.hero}>
-          <div className={local.head}>
-            <h1 className={styles.title}>
-              What are you getting <em>ready</em> for?
-            </h1>
-            <p className={styles.lead}>Describe the meeting in your own words. Claude asks if anything is missing.</p>
-          </div>
-
+  return (
+    <div className={local.wrap} style={{ paddingBottom: dockHeight + 24, ["--dock-h" as string]: `${dockHeight}px` }}>
+      {!started ? (
+        <div className={local.welcome}>
+          {greeting}
+          <h1 className={styles.title}>
+            What are you getting <em>ready</em> for?
+          </h1>
           <div className={local.chips} role="group" aria-label="Meeting type">
             {TYPES.map(({ id, label, icon: Icon, starter }) => (
               <button
@@ -443,267 +499,170 @@ export function RehearsalComposer() {
               </button>
             ))}
           </div>
-
-          <form className={local.composer} onSubmit={begin}>
-            <label className="sr-only" htmlFor="brief">
-              Describe the meeting
-            </label>
-            <textarea
-              id="brief"
-              ref={box}
-              className={local.text}
-              rows={3}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={onKeyDown}
-              placeholder="I'm presenting the Q3 numbers to the board on Thursday. The CFO will push on payback. I need approval for the pilot."
-            />
-            {attachment}
-            <div className={local.bar}>
-              {attachButton}
-              <div className={local.segment} role="radiogroup" aria-label="How tough">
-                {LEVELS.map((l) => (
-                  <button
-                    key={l.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={difficulty === l.value}
-                    onClick={() => setDifficulty(l.value)}
-                  >
-                    {l.label}
-                  </button>
-                ))}
-              </div>
-              {lengthSelect}
-              <button type="submit" className={local.send} disabled={!text.trim()}>
-                <ArrowUp size={18} weight="bold" aria-hidden="true" />
-                <span>Prep me</span>
-              </button>
-            </div>
-          </form>
-
-          <p className={local.status} aria-live="polite">
-            {notice ? <span className={local.error}>{notice}</span> : "Enter to send, Shift+Enter for a new line."}
-          </p>
         </div>
-      </div>
-    );
-  }
+      ) : (
+        <>
+          <div className={local.threadTop}>
+            <button type="button" className={local.ghost} onClick={startOver} disabled={busy}>
+              <ArrowCounterClockwise size={16} aria-hidden="true" />
+              Start over
+            </button>
+          </div>
 
-  const placeholder = saved
-    ? "Building your audience…"
-    : pending?.role === "ask"
-      ? "Or reply in your own words"
-      : pending?.role === "ready"
-        ? "Anything to change? Tell me here"
-        : "Add more detail";
+          <ol className={local.thread} aria-label="Conversation">
+          {turns.map((t, n) => {
+            const active = t === pending;
 
-  return (
-    <div className={local.wrap} style={{ paddingBottom: dockHeight + 24 }}>
-      <div className={local.threadTop}>
-        <button type="button" className={local.ghost} onClick={startOver} disabled={busy}>
-          <ArrowCounterClockwise size={16} aria-hidden="true" />
-          Start over
-        </button>
-      </div>
+            if (t.role === "user") {
+              return (
+                <li key={n} className={local.turnUser}>
+                  <div className={local.bubble}>
+                    {t.text && <p>{t.text}</p>}
+                    {t.file && <FileTag name={t.file} />}
+                  </div>
+                </li>
+              );
+            }
 
-      <ol className={local.thread} aria-label="Conversation">
-        {turns.map((t, n) => {
-          const active = t === pending;
+            if (t.role === "answers") {
+              return (
+                <li key={n} className={local.turnUser}>
+                  <div className={local.bubble}>
+                    <dl className={local.answers}>
+                      {t.items.map((a) => (
+                        <div key={a.prompt}>
+                          <dt>{a.prompt}</dt>
+                          <dd data-skipped={a.answer === SKIPPED || undefined}>{a.answer === SKIPPED ? "Skipped" : a.answer}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    {t.file && <FileTag name={t.file} />}
+                  </div>
+                </li>
+              );
+            }
 
-          if (t.role === "user") {
-            return (
-              <li key={n} className={local.turnUser}>
-                <div className={local.bubble}>
-                  {t.text && <p>{t.text}</p>}
-                  {t.file && <FileTag name={t.file} />}
-                </div>
-              </li>
-            );
-          }
-
-          if (t.role === "answers") {
-            return (
-              <li key={n} className={local.turnUser}>
-                <div className={local.bubble}>
-                  <dl className={local.answers}>
-                    {t.items.map((a) => (
-                      <div key={a.prompt}>
-                        <dt>{a.prompt}</dt>
-                        <dd data-skipped={a.answer === SKIPPED || undefined}>{a.answer === SKIPPED ? "Skipped" : a.answer}</dd>
+            if (t.role === "ask") {
+              return (
+                <li key={n} className={local.turnAi}>
+                  <Avatar />
+                  <div className={local.aiBody}>
+                    <p className={local.aiText}>{t.intro || "A few quick questions."}</p>
+                    {active && <IntakeQuestions questions={t.questions} onSubmit={answer} onSkipAll={skipAll} />}
+                    {active && t.nudge && (
+                      <div className={local.nudge}>
+                        {file ? (
+                          <>
+                            <Check size={16} aria-hidden="true" />
+                            <span>
+                              <b>{file.name}</b> goes with your answers.
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <Paperclip size={16} aria-hidden="true" />
+                            <span>Have slides or notes? Your audience will read them first.</span>
+                            <button type="button" className={local.nudgeBtn} onClick={openPicker}>
+                              Attach
+                            </button>
+                          </>
+                        )}
                       </div>
-                    ))}
-                  </dl>
-                  {t.file && <FileTag name={t.file} />}
-                </div>
-              </li>
-            );
-          }
+                    )}
+                  </div>
+                </li>
+              );
+            }
 
-          if (t.role === "ask") {
+            const kind = TYPES.find((x) => x.id === t.brief.type)?.short;
             return (
               <li key={n} className={local.turnAi}>
                 <Avatar />
                 <div className={local.aiBody}>
-                  <p className={local.aiText}>{t.intro || "A few quick questions."}</p>
-                  {active && <IntakeQuestions questions={t.questions} onSubmit={answer} onSkipAll={skipAll} />}
-                  {active && t.nudge && (
-                    <div className={local.nudge}>
-                      {file ? (
-                        <>
-                          <Check size={16} aria-hidden="true" />
-                          <span>
-                            <b>{file.name}</b> goes with your answers.
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <Paperclip size={16} aria-hidden="true" />
-                          <span>Have slides or notes? Your audience will read them first.</span>
-                          <button type="button" className={local.nudgeBtn} onClick={openPicker}>
-                            Attach
-                          </button>
-                        </>
+                  <p className={local.aiText}>
+                    {t.updated
+                      ? "Here is the updated brief."
+                      : active
+                        ? "Here is your brief. Slides or notes make the questions sharper, so add them if you have them."
+                        : "Here is your brief."}
+                  </p>
+                  <div className={local.brief}>
+                    <dl className={local.briefList}>
+                      <div>
+                        <dt>Meeting</dt>
+                        <dd>
+                          {t.brief.title}
+                          {kind && <span className={local.briefKind}>{kind}</span>}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>With</dt>
+                        <dd>{t.brief.audienceRole}</dd>
+                      </div>
+                      {t.brief.goal && (
+                        <div>
+                          <dt>Your goal</dt>
+                          <dd>{t.brief.goal}</dd>
+                        </div>
                       )}
-                    </div>
-                  )}
+                      {t.brief.concern && (
+                        <div>
+                          <dt>They will push on</dt>
+                          <dd>{t.brief.concern}</dd>
+                        </div>
+                      )}
+                    </dl>
+                    {active && (
+                      <div className={local.briefFoot}>
+                        {file ? (
+                          <span className={local.briefFile}>
+                            <Check size={16} aria-hidden="true" />
+                            {file.name}
+                          </span>
+                        ) : (
+                          <button type="button" className={local.ghost} onClick={openPicker}>
+                            <Paperclip size={16} aria-hidden="true" />
+                            Add slides or notes
+                          </button>
+                        )}
+                        <button type="button" className={local.qNext} onClick={() => perform(() => createStep(t.brief))}>
+                          Build my audience
+                          <ArrowRight size={16} weight="bold" aria-hidden="true" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </li>
             );
-          }
+          })}
 
-          const kind = TYPES.find((x) => x.id === t.brief.type)?.short;
-          return (
-            <li key={n} className={local.turnAi}>
+          {busy && (
+            <li className={local.turnAi} aria-live="polite">
+              <Avatar animated />
+              <p className={local.thinking}>
+                <span className={local.shimmer}>{step}…</span>
+              </p>
+            </li>
+          )}
+
+          {error && (
+            <li className={local.turnAi} role="alert">
               <Avatar />
               <div className={local.aiBody}>
-                <p className={local.aiText}>
-                  {t.updated
-                    ? "Here is the updated brief."
-                    : active
-                      ? "Here is your brief. Slides or notes make the questions sharper, so add them if you have them."
-                      : "Here is your brief."}
-                </p>
-                <div className={local.brief}>
-                  <dl className={local.briefList}>
-                    <div>
-                      <dt>Meeting</dt>
-                      <dd>
-                        {t.brief.title}
-                        {kind && <span className={local.briefKind}>{kind}</span>}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>With</dt>
-                      <dd>{t.brief.audienceRole}</dd>
-                    </div>
-                    {t.brief.goal && (
-                      <div>
-                        <dt>Your goal</dt>
-                        <dd>{t.brief.goal}</dd>
-                      </div>
-                    )}
-                    {t.brief.concern && (
-                      <div>
-                        <dt>They will push on</dt>
-                        <dd>{t.brief.concern}</dd>
-                      </div>
-                    )}
-                  </dl>
-                  {active && (
-                    <div className={local.briefFoot}>
-                      {file ? (
-                        <span className={local.briefFile}>
-                          <Check size={16} aria-hidden="true" />
-                          {file.name}
-                        </span>
-                      ) : (
-                        <button type="button" className={local.ghost} onClick={openPicker}>
-                          <Paperclip size={16} aria-hidden="true" />
-                          Add slides or notes
-                        </button>
-                      )}
-                      <button type="button" className={local.qNext} onClick={() => perform(() => createStep(t.brief))}>
-                        Build my audience
-                        <ArrowRight size={16} weight="bold" aria-hidden="true" />
-                      </button>
-                    </div>
-                  )}
-                </div>
+                <p className={`${local.aiText} ${local.error}`}>{error}</p>
+                <button type="button" className={local.ghost} onClick={retry}>
+                  <ArrowClockwise size={16} aria-hidden="true" />
+                  Try again
+                </button>
               </div>
             </li>
-          );
-        })}
+          )}
+        </ol>
+        </>
+      )}
 
-        {busy && (
-          <li className={local.turnAi} aria-live="polite">
-            <Avatar animated />
-            <p className={local.thinking}>
-              <span className={local.shimmer}>{step}…</span>
-            </p>
-          </li>
-        )}
-
-        {error && (
-          <li className={local.turnAi} role="alert">
-            <Avatar />
-            <div className={local.aiBody}>
-              <p className={`${local.aiText} ${local.error}`}>{error}</p>
-              <button type="button" className={local.ghost} onClick={retry}>
-                <ArrowClockwise size={16} aria-hidden="true" />
-                Try again
-              </button>
-            </div>
-          </li>
-        )}
-      </ol>
-
-      <div ref={dock} className={local.dock}>
-        <form className={`${local.composer} ${local.docked}`} onSubmit={send}>
-          {attachment}
-          <label className="sr-only" htmlFor="reply">
-            Message
-          </label>
-          <textarea
-            id="reply"
-            ref={box}
-            className={local.text}
-            rows={1}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={onKeyDown}
-            disabled={saved}
-            placeholder={placeholder}
-          />
-          <div className={local.bar}>
-            {attachButton}
-            <label className={local.selectWrap}>
-              <span className="sr-only">How tough</span>
-              <select value={difficulty} onChange={(e) => setDifficulty(Number(e.target.value))} disabled={saved}>
-                {LEVELS.map((l) => (
-                  <option key={l.value} value={l.value}>
-                    {l.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {lengthSelect}
-            <button
-              type="submit"
-              className={local.sendRound}
-              aria-label="Send"
-              disabled={busy || saved || (!text.trim() && !file)}
-            >
-              <ArrowUp size={18} weight="bold" aria-hidden="true" />
-            </button>
-          </div>
-        </form>
-        {notice && (
-          <p className={local.dockNote} role="status">
-            {notice}
-          </p>
-        )}
-      </div>
+      {dockBox}
     </div>
   );
 }

@@ -20,6 +20,14 @@
   animation: parrot-look 9s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
+/* For light backgrounds: an edge around the white bird. */
+.outline {
+  fill: color-mix(in srgb, var(--grwu-slate) 40%, transparent);
+  stroke: color-mix(in srgb, var(--grwu-slate) 40%, transparent);
+  stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
+}
+
 /* The body only rises and ducks; the eyes do the looking. */
 @keyframes parrot-peek {
   0% { transform: translateY(105%); }

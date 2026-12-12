@@ -1,0 +1,31 @@
+/* Dashboard skeleton: grey blocks in the shape of the real content, with a soft sheen. */
+.sk {
+  display: block;
+  border-radius: var(--grwu-radius-sm);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--grwu-slate) 10%, transparent) 25%,
+    color-mix(in srgb, var(--grwu-slate) 18%, transparent) 50%,
+    color-mix(in srgb, var(--grwu-slate) 10%, transparent) 75%
+  );
+  background-size: 200% 100%;
+  animation: sheen 1.4s ease-in-out infinite;
+}
+@keyframes sheen {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+
+.skHead { display: grid; gap: 14px; }
+/* Same height as the "Hi, Ankit." title, so nothing jumps when it arrives. */
+.skTitle { width: min(300px, 64vw); height: clamp(2rem, 4.4vw, var(--grwu-text-2xl)); border-radius: 12px; }
+.skLead { width: 150px; height: 16px; }
+
+.skItem { flex: 1; }
+.skName { height: 17px; max-width: 360px; }
+.skMeta { width: min(300px, 70%); height: 13px; margin-top: 4px; }
+.skPill { flex: none; width: 76px; height: 24px; border-radius: var(--grwu-radius-pill); }
+
+@media (prefers-reduced-motion: reduce) {
+  .sk { animation: none; }
+}

@@ -1,0 +1,77 @@
+/* Menu button for the composer: a pill that opens its choices above it. */
+.root { position: relative; flex: none; }
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 11px 0 12px;
+  border-radius: var(--grwu-radius-pill);
+  border: 1px solid color-mix(in srgb, var(--grwu-slate) 22%, transparent);
+  background: var(--grwu-white);
+  color: var(--grwu-ink);
+  font: 500 var(--grwu-text-sm) / 1 var(--grwu-font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.trigger:hover:not(:disabled) { background: var(--grwu-mist); }
+.trigger:focus-visible { outline: 2px solid var(--grwu-sky); outline-offset: 2px; }
+.trigger[aria-expanded="true"] {
+  border-color: var(--grwu-sky);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--grwu-sky) 16%, transparent);
+}
+.trigger:disabled { opacity: 0.45; cursor: not-allowed; }
+.trigger > svg:first-child:not(.caret) { color: var(--grwu-slate); }
+.value { line-height: 1; }
+.caret {
+  margin-left: 1px;
+  color: var(--grwu-slate);
+  transition: transform 0.2s;
+}
+.trigger[aria-expanded="true"] .caret { transform: rotate(180deg); }
+
+.menu {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: 40;
+  min-width: 100%;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--grwu-slate) 16%, transparent);
+  background: var(--grwu-white);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--grwu-ink) 6%, transparent),
+    0 18px 44px -18px color-mix(in srgb, var(--grwu-ink) 40%, transparent);
+  transform-origin: bottom left;
+  animation: menu-in 0.16s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@keyframes menu-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.98); }
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 10px;
+  border-radius: var(--grwu-radius-sm);
+  color: var(--grwu-ink);
+  cursor: pointer;
+  outline: none;
+}
+.option[data-active] { background: var(--grwu-mist); }
+.text { display: grid; gap: 2px; min-width: 0; }
+.name { font: 500 var(--grwu-text-sm) / 1.3 var(--grwu-font-sans); }
+.hint { font-size: var(--grwu-text-xs); line-height: 1.35; color: var(--grwu-slate); }
+.tick { flex: none; color: var(--grwu-sky); }
+
+@media (prefers-reduced-motion: reduce) {
+  .menu { animation: none; }
+  .trigger,
+  .caret { transition: none; }
+}
