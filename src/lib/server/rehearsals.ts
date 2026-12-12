@@ -106,6 +106,209 @@ export async function createRehearsal(caller: Caller, input: Record<string, unkn
   return { id: row.id };
 }
 
+/* ---------- Intake: Claude asks what is missing, then writes the brief ---------- */
+
+/*
+  The "Prep me" box. The user describes the meeting in their own words. Claude either has
+  enough to write the brief, or answers with a few questions about what is missing.
+  Like Vercel's json-render, the questions are JSON limited to a small catalogue of controls
+  (single choice, multiple choice, short text), so the page renders them as a form and Claude
+  can never inject other UI. At most MAX_ROUNDS rounds of questions; then the brief is built
+  from the best guess.
+*/
+export const MAX_ROUNDS = 2;
+const MAX_QUESTIONS = 3;
+const MAX_OPTIONS = 5;
+
+const BRIEF_PROPS = {
+  title: { type: "string", description: "A short meeting title, under 60 characters, for example 'Q3 board review'." },
+  type: { type: "string", enum: [...TYPES], description: "The kind of meeting." },
+  audienceRole: { type: "string", description: "Who is in the room, by role, for example 'Client CFO'." },
+  concern: { type: "string", description: "What that person cares about or will push back on, in a few words. Empty string if unknown." },
+  goal: { type: "string", description: "What the user needs from the meeting, in one line. Empty string if unknown." },
+  keyMessages: {
+    type: "array",
+    items: { type: "string" },
+    description: "Up to 5 points the user wants to land, each one short line, in their words. Empty if unknown.",
+  },
+};
+
+const INTAKE_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["ready", "intro", "questions", "brief"],
+  properties: {
+    ready: { type: "boolean", description: "True when the brief is good enough to rehearse with and no question is needed." },
+    intro: { type: "string", description: "When asking: one short, warm line shown above the questions. Empty when ready." },
+    questions: {
+      type: "array",
+      description: "Empty when ready. Otherwise 1 to 3 questions about what is missing, most important first.",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["id", "prompt", "kind", "options", "allowOther", "placeholder"],
+        properties: {
+          id: { type: "string", description: "Short snake_case id, unique in this list." },
+          prompt: { type: "string", description: "The question, under 90 characters, plain English." },
+          kind: { type: "string", enum: ["single", "multi", "text"] },
+          options: {
+            type: "array",
+            items: { type: "string" },
+            description: "For single and multi: 3 to 5 short answers specific to their situation, each under 50 characters. Empty for text.",
+          },
+          allowOther: { type: "boolean", description: "True for single and multi, so they can type their own answer." },
+          placeholder: { type: "string", description: "For text (or the Other box): an example answer, under 60 characters." },
+        },
+      },
+    },
+    brief: {
+      type: "object",
+      additionalProperties: false,
+      required: ["title", "type", "audienceRole", "concern", "goal", "keyMessages"],
+      properties: BRIEF_PROPS,
+    },
+  },
+};
+
+const INTAKE_SYSTEM = `You help someone get ready for a real meeting in GRWU, a voice rehearsal app. An AI will play the
+other person in the meeting, so the brief must say who that is and what they will push on.
+From the person's words, write the rehearsal brief. If something important is missing, ask about it first.
+
+What a good rehearsal needs:
+1. Who is in the room, by role (for example "their manager", "client CFO", "head of procurement").
+2. What that person cares about or will push back on.
+3. What the user needs from the meeting.
+4. The points the user must land.
+
+How to ask:
+- Ask only about what is missing or too vague to rehearse. Never ask about anything they already said.
+- Never ask about the meeting length, the difficulty, or slides: the page has controls for those.
+- Ask at most 3 questions, the most important first. One short question each.
+- Prefer choices. Give 3 to 5 short options written for their situation, phrased as answers they could pick.
+  Use "multi" when several answers can be true (for example the points to land). Set allowOther to true.
+- Never add catch-all options such as "Other", "Something else", "Not sure" or "None": the page adds them.
+- Use "text" only when you cannot suggest sensible options; then give a helpful placeholder.
+- Write like a calm coach: short, plain, friendly. No jargon. Many people do not know what to say, so make it easy to pick.
+
+When to stop:
+- If you know who is in the room and what the user needs from the meeting, set ready to true and ask nothing.
+- An answer of "Not sure" or "(skipped)" means: use a sensible default for that, do not ask again.
+
+Meeting type, when <type> is not given: PRESENTATION for anyone inside their own company (their manager,
+leadership, a board, colleagues), CUSTOMER_CALL for a buyer, user or customer, CLIENT_DRY_RUN for a client's
+stakeholders in a project or engagement.
+
+Always fill brief with your best current understanding. Use only what they told you. Do not invent facts, numbers or names.
+Write in plain sentences without dashes.`;
+
+type Brief = {
+  title: string;
+  type: (typeof TYPES)[number];
+  audienceRole: string;
+  concern: string;
+  goal: string;
+  keyMessages: string[];
+};
+
+export type IntakeQuestion = {
+  id: string;
+  prompt: string;
+  kind: "single" | "multi" | "text";
+  options: string[];
+  allowOther: boolean;
+  placeholder: string;
+};
+
+type Intake = { ready: boolean; intro: string; questions: IntakeQuestion[]; brief: Brief };
+
+/* The page adds "Other" and "Not sure" itself, so drop Claude's own versions. */
+const CATCH_ALL = /^(other|something else|not sure|none|n\/a|i don'?t know)\b/i;
+
+/* Keeps Claude's form inside the limits the page is built for. */
+function cleanQuestions(questions: IntakeQuestion[]): IntakeQuestion[] {
+  const seen = new Set<string>();
+  return questions
+    .filter((q) => q && ["single", "multi", "text"].includes(q.kind) && text(q.prompt, 140))
+    .slice(0, MAX_QUESTIONS)
+    .map((q, n) => {
+      let id = text(q.id, 40).replace(/[^\w-]/g, "") || `q${n + 1}`;
+      if (seen.has(id)) id = `${id}_${n + 1}`;
+      seen.add(id);
+      const options = q.kind === "text"
+        ? []
+        : [...new Set((q.options ?? []).map((o) => text(o, 80)).filter((o) => o && !CATCH_ALL.test(o)))].slice(0, MAX_OPTIONS);
+      // A choice question with no options becomes a text question.
+      const kind = q.kind !== "text" && options.length === 0 ? "text" : q.kind;
+      return {
+        id,
+        prompt: text(q.prompt, 140),
+        kind,
+        options,
+        allowOther: kind !== "text" && q.allowOther !== false,
+        placeholder: text(q.placeholder, 80),
+      };
+    });
+}
+
+type Answer = { prompt: string; answer: string };
+
+/*
+  One step of the intake. Returns { status: "ask", intro, questions } or, once Claude has enough
+  (or the rounds run out, or the user skips), creates the rehearsal and returns { status: "created", id }.
+*/
+export async function intakeRehearsal(caller: Caller, input: Record<string, unknown>) {
+  const description = text(input.description, 4000);
+  if (description.length < 12) {
+    throw new ApiError("BAD_INPUT", "Tell us a little about the meeting first.");
+  }
+  const hint = TYPES.includes(input.type as (typeof TYPES)[number]) ? (input.type as string) : "";
+  const answers: Answer[] = Array.isArray(input.answers)
+    ? (input.answers as Answer[])
+        .slice(0, MAX_QUESTIONS * MAX_ROUNDS)
+        .map((a) => ({ prompt: text(a?.prompt, 140), answer: text(a?.answer, 600) || "(skipped)" }))
+        .filter((a) => a.prompt)
+    : [];
+  const round = Math.max(0, Math.min(MAX_ROUNDS, Math.round(Number(input.round) || 0)));
+  const finish = input.finish === true || round >= MAX_ROUNDS;
+
+  const intake = await claudeJson<Intake>({
+    system: INTAKE_SYSTEM,
+    user: [
+      `<type>${hint || "not given"}</type>`,
+      `<deck>${input.deckKey ? "A deck is attached." : "No deck."}</deck>`,
+      `<description>\n${description}\n</description>`,
+      answers.length
+        ? `<answers>\n${answers.map((a) => `Q: ${a.prompt}\nA: ${a.answer}`).join("\n\n")}\n</answers>`
+        : "",
+      finish
+        ? "Do not ask anything more. Set ready to true and write the best brief you can."
+        : `Round ${round + 1} of ${MAX_ROUNDS}. Ask only if it really matters; otherwise set ready to true.`,
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
+    schema: INTAKE_SCHEMA,
+    effort: "low",
+    maxTokens: 3000,
+  });
+
+  const questions = finish ? [] : cleanQuestions(intake.questions ?? []);
+  if (!intake.ready && questions.length > 0) {
+    return { status: "ask" as const, round: round + 1, intro: text(intake.intro, 200), questions };
+  }
+
+  const brief = intake.brief;
+  const created = await createRehearsal(caller, {
+    ...brief,
+    type: TYPES.includes(brief.type) ? brief.type : hint || "PRESENTATION",
+    audienceRole: text(brief.audienceRole, 200) || "Meeting lead",
+    title: text(brief.title, 200) || "My rehearsal",
+    difficulty: input.difficulty,
+    timeSlotMin: input.timeSlotMin,
+    deckKey: input.deckKey,
+  });
+  return { status: "created" as const, id: created.id };
+}
+
 /* ---------- Plan: Claude writes the persona the voice agent plays ---------- */
 
 const PLAN_SCHEMA = {
