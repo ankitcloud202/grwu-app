@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowsClockwise, Microphone } from "@phosphor-icons/react";
+import { ArrowsClockwise, Check, Microphone, UsersThree } from "@phosphor-icons/react";
 import { backend, rows } from "@/lib/backend";
 import {
   api,
@@ -36,6 +36,7 @@ export function RehearsalDetail() {
   const [scores, setScores] = useState<Record<string, number>>({});
   const [error, setError] = useState<string>();
   const [replanning, setReplanning] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   // Reads go straight to the Data API: row level security returns only this user's rows.
   const load = useCallback(async () => {
@@ -93,6 +94,21 @@ export function RehearsalDetail() {
     }
   }
 
+  // Shares this brief with the team, or stops sharing it. Runs and scores are never shared here.
+  async function toggleShare() {
+    if (!r) return;
+    setSharing(true);
+    setError(undefined);
+    try {
+      const res = await api<{ shared: boolean }>(`/api/rehearsals/${id}/share`, { method: "PATCH", body: { shared: !r.sharedWithTeam } });
+      setR({ ...r, sharedWithTeam: res.shared });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not change sharing.");
+    } finally {
+      setSharing(false);
+    }
+  }
+
   if (error && !r) return <p className={styles.error}>{error}</p>;
   if (!r) return <p className={styles.muted}>Loading…</p>;
 
@@ -109,10 +125,19 @@ export function RehearsalDetail() {
           </p>
         </div>
         <div className={styles.row}>
-          <button type="button" className={styles.secondaryBtn} onClick={replan} disabled={replanning}>
-            <ArrowsClockwise size={16} aria-hidden="true" className={replanning ? styles.spin : undefined} />
-            {replanning ? "Re-planning" : "Re-plan"}
-          </button>
+          {/* A copy of a teammate's rehearsal keeps their plan: no re-plan, and only they can share it. */}
+          {!r.sourceId && (
+            <button type="button" className={styles.secondaryBtn} onClick={replan} disabled={replanning}>
+              <ArrowsClockwise size={16} aria-hidden="true" className={replanning ? styles.spin : undefined} />
+              {replanning ? "Re-planning" : "Re-plan"}
+            </button>
+          )}
+          {ready && !r.sourceId && (
+            <button type="button" className={styles.secondaryBtn} onClick={toggleShare} disabled={sharing} aria-pressed={r.sharedWithTeam}>
+              {r.sharedWithTeam ? <Check size={16} aria-hidden="true" /> : <UsersThree size={16} aria-hidden="true" />}
+              {r.sharedWithTeam ? "Shared with team" : "Share with team"}
+            </button>
+          )}
           {ready && (
             <Link className={`${styles.primaryBtn} ${styles.bigBtn}`} href={`/rehearsals/${r.id}/live`}>
               <Microphone size={18} weight="fill" aria-hidden="true" />
@@ -123,6 +148,16 @@ export function RehearsalDetail() {
       </div>
 
       {error && <p className={styles.error} role="alert">{error}</p>}
+      {r.sharedWithTeam && (
+        <p className={styles.notice}>
+          Your team can practise this brief. They see the audience and the questions. Your runs and scores stay private.
+        </p>
+      )}
+      {r.sourceId && (
+        <p className={styles.notice}>
+          This brief comes from a teammate. Your runs and scores here are yours: the team sees only that you practised.
+        </p>
+      )}
       {r.planStatus === "FAILED" && <p className={styles.error}>The plan could not be made. Select Re-plan to try again.</p>}
       {r.planStatus === "PLANNING" && <p className={styles.notice}>Claude is preparing your audience…</p>}
       {r.planStatus === "DRAFT" && <p className={styles.notice}>Your audience is not ready yet. Select Re-plan to prepare it.</p>}

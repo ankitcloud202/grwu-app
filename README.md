@@ -16,7 +16,7 @@ The account manager two days before a renewal call. The founder before a board m
 2. **Plan.** Claude reads the brief and the deck. Then it writes a realistic persona, an opening line and five hard questions aimed at the weak spots.
 3. **Rehearse.** Join a room that looks like a video call and speak with the persona in real time. A meeting with several people (a board, or a CFO and procurement) gets up to three people, each with their own voice; speak to anyone by name and they answer. Amazon Nova 2.5 Sonic runs the voice conversation on Amazon Bedrock AgentCore. When an answer is vague, the persona asks Claude for a sharper follow-up. Kiko, the GRWU parrot, sits in the call as your coach: it listens quietly, takes notes, and writes the feedback after.
 4. **Feedback.** Claude scores the transcript against your own brief. You get message coverage, answers to the hard questions, pace and filler words, timing, three fixes, and a better version of your weakest answer.
-5. **Team.** Invite colleagues with a link. Owners see who practises. A member's scores stay private until that member shares them.
+5. **Team.** Invite colleagues with a link. Share a rehearsal with the team, so everyone practises for the same meeting: each colleague gets their own copy of the brief and the audience. The team sees how many people have practised it. Owners see who practises. A member's scores stay private until that member shares them.
 
 ## Architecture
 
@@ -42,6 +42,7 @@ The audio goes straight from the browser to AgentCore, so it never passes throug
 ### Access model
 
 - `rehearsals`, `sessions`, `feedback`: a signed-in user reads only their own rows through the Data API. A user can change one column only: `feedback.shared_with_owner`.
+- Shared rehearsals: a teammate never reads the shared row through the Data API. A server route lists the team's shared rehearsals after it checks the team. To practise, a teammate gets a copy that they own (`rehearsals.source_id`), so runs and scores on it are theirs only. The team sees a count of people who practised, never a score.
 - `teams`, `memberships`, `invites`: no grants to browser roles. Only the server routes in `src/app/api` change them. Each route checks the caller's session and role first.
 
 ## Repository

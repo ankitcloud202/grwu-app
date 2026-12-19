@@ -8,7 +8,7 @@ Most of us rehearse an important meeting in our heads. We read the slides one mo
 
 The material is rarely the problem. The account manager knows the account. The founder knows the numbers. What is missing is practice with someone who pushes back. Colleagues are busy, a dry run takes an hour of a senior person's time, and asking for one can feel like admitting you are not ready. So most people skip it.
 
-GRWU ("Get Ready With Us", said "grew") is my answer. You describe the meeting in your own words and attach your deck if you have one. Claude asks only what is missing, then builds a realistic audience: a persona with a name, a role, an opening line and five hard questions aimed at the weak spots. You join a room that looks like a video call and rehearse out loud, in real time, with up to three people. After the call you get a readiness score, the three fixes that matter most, and a better version of your weakest answer. Teams can invite colleagues with a link, and a member's scores stay private until that member chooses to share them.
+GRWU ("Get Ready With Us", said "grew") is my answer. You describe the meeting in your own words and attach your deck if you have one. Claude asks only what is missing, then builds a realistic audience: a persona with a name, a role, an opening line and five hard questions aimed at the weak spots. You join a room that looks like a video call and rehearse out loud, in real time, with up to three people. After the call you get a readiness score, the three fixes that matter most, and a better version of your weakest answer. Teams can invite colleagues with a link and share a rehearsal, so everyone practises for the same meeting. A member's scores stay private until that member chooses to share them.
 
 ## How it is built
 
@@ -35,6 +35,7 @@ A second, smaller tip: run `aws amplifygen3 local run` early. It starts Postgres
 - **Put security where it cannot be skipped.** Rules in the database protect every query. Rules in handlers protect only the handlers you remember to write.
 - **Keep the slow work off the request path.** Plans and feedback can take longer than a web request. The app saves a status, does the work, and the page polls until it is ready.
 - **Least privilege per environment.** Each Amplify environment gets its own IAM role that can touch only its bucket paths, Claude and its own agent runtime.
+- **Share the brief, not the scores.** A team can practise for the same meeting: one person shares a rehearsal, and each colleague gets a private copy. The team sees how many people have practised, and nobody's score is exposed. People rehearse more when they know that nobody is watching the result.
 - **Tone matters as much as accuracy.** Feedback that reads like a judge makes people stop rehearsing. GRWU's coach, Kiko the parrot, is written to sound calm and specific: it names the real moment and gives one fix at a time.
 
 ## Running cost

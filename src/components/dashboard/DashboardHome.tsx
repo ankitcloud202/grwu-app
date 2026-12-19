@@ -5,6 +5,7 @@ import { Microphone, Plus } from "@phosphor-icons/react/ssr";
 import { currentUser } from "@/lib/server/auth";
 import { dashboard, type Dashboard } from "@/lib/server/dashboard";
 import { TYPE_LABEL } from "@/lib/labels";
+import { SharedRehearsals } from "@/components/team/SharedRehearsals";
 import styles from "@/components/app/app.module.css";
 import local from "./dashboard.module.css";
 
@@ -89,7 +90,7 @@ export async function DashboardHome() {
     );
   }
 
-  const { firstName, team, rehearsals, activity } = data;
+  const { firstName, team, rehearsals, activity, shared } = data;
   return (
     <>
       <div className={styles.head}>
@@ -152,6 +153,9 @@ export async function DashboardHome() {
             </ul>
           )}
         </section>
+
+        {/* A team of one has nobody to share with yet. */}
+        {(shared.teamSize > 1 || shared.items.length > 0) && <SharedRehearsals shared={shared} titleId="shared-title" />}
 
         {activity && (
           <section className={styles.card} aria-labelledby="team-title">

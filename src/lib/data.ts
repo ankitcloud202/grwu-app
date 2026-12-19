@@ -110,7 +110,7 @@ export { TYPE_LABEL } from "./labels";
 /* ---------- Rows read through the Data API (snake_case columns, camelCase in the app) ---------- */
 
 export const REHEARSAL_COLS =
-  "id, teamId:team_id, userId:user_id, title, type, audienceRole:audience_role, concern, goal, keyMessages:key_messages, difficulty, timeSlotMin:time_slot_min, deckKey:deck_key, planStatus:plan_status, plan, createdAt:created_at, updatedAt:updated_at";
+  "id, teamId:team_id, userId:user_id, title, type, audienceRole:audience_role, concern, goal, keyMessages:key_messages, difficulty, timeSlotMin:time_slot_min, deckKey:deck_key, planStatus:plan_status, plan, sharedWithTeam:shared_with_team, sourceId:source_id, createdAt:created_at, updatedAt:updated_at";
 export const SESSION_COLS =
   "id, rehearsalId:rehearsal_id, teamId:team_id, userId:user_id, status, startedAt:started_at, endedAt:ended_at, durationSec:duration_sec, createdAt:created_at";
 export const FEEDBACK_COLS =
@@ -131,6 +131,10 @@ export type Rehearsal = {
   deckKey: string | null;
   planStatus: "DRAFT" | "PLANNING" | "READY" | "FAILED";
   plan: Plan | null;
+  /** The owner shared this brief with their team. */
+  sharedWithTeam: boolean;
+  /** Set on a copy of a teammate's shared rehearsal. */
+  sourceId: string | null;
   createdAt: string;
   updatedAt: string;
 };

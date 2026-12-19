@@ -2,6 +2,8 @@ import "server-only";
 import type { Caller } from "./auth";
 import { adminDb, must } from "./db";
 import { ensureMembership } from "./team";
+import { sharedInTeam } from "./shared";
+import type { TeamShared } from "@/lib/shared";
 
 export type DashboardRehearsal = {
   id: string;
@@ -29,6 +31,8 @@ export type Dashboard = {
   rehearsals: DashboardRehearsal[];
   /** Team activity for the last 30 days. Owners only; null for members. */
   activity: DashboardMember[] | null;
+  /** Rehearsals shared in the team, with how many people practised each one. */
+  shared: TeamShared;
 };
 
 /*
@@ -44,7 +48,7 @@ export async function dashboard(caller: Caller): Promise<Dashboard> {
   const since = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
   const none = Promise.resolve({ data: [], error: null });
 
-  const [team, rehearsals, scores, members, sessions, shared] = await Promise.all([
+  const [team, rehearsals, scores, members, sessions, shared, teamShared] = await Promise.all([
     db.from("teams").select("name").eq("id", m.team_id).maybeSingle(),
     db
       .from("rehearsals")
@@ -66,6 +70,7 @@ export async function dashboard(caller: Caller): Promise<Dashboard> {
           .eq("shared_with_owner", true)
           .order("created_at")
       : none,
+    sharedInTeam(m.team_id, caller.id),
   ]);
 
   // The newest score for each rehearsal (the list is newest first).
@@ -112,5 +117,6 @@ export async function dashboard(caller: Caller): Promise<Dashboard> {
       readiness: latest.get(r.id) ?? null,
     })),
     activity,
+    shared: teamShared,
   };
 }

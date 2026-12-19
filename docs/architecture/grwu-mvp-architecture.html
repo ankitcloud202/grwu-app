@@ -163,6 +163,7 @@
             <li>One to three AI people for each rehearsal. Each person has a different voice.</li>
             <li>Voice session with Nova 2.5 Sonic.</li>
             <li>Feedback with a readiness score and three fixes.</li>
+            <li>A member shares a rehearsal with the team. Each colleague practises on a copy.</li>
             <li>Owner sees team activity and shared results.</li>
             <li>English only.</li>
           </ul>
@@ -202,7 +203,7 @@
         <thead><tr><th>Role</th><th>How a user gets the role</th><th>What the role can do</th></tr></thead>
         <tbody>
           <tr><td><strong>Owner</strong></td><td>Signs up without an invite. The system makes a personal team for this user.</td><td>Everything a member can do. Invites and removes members. Sees team activity and shared results. Renames the team.</td></tr>
-          <tr><td><strong>Member</strong></td><td>Opens an invite link, then signs up or signs in.</td><td>Makes rehearsals, practices, reads own feedback, and shares a result with the owner.</td></tr>
+          <tr><td><strong>Member</strong></td><td>Opens an invite link, then signs up or signs in.</td><td>Makes rehearsals, practices, reads own feedback, and shares a result with the owner. Shares a rehearsal with the team and practises a rehearsal that a colleague shared.</td></tr>
         </tbody>
       </table></div>
       <p>Results are private by default. A member selects "Share with owner" for each result.</p>
@@ -444,7 +445,7 @@ flowchart TD
           <tr><td><strong>teams</strong></td><td>id, name, owner_id, created_at</td></tr>
           <tr><td><strong>memberships</strong></td><td>team_id, user_id (unique), email, display_name, role (OWNER or MEMBER), created_at</td></tr>
           <tr><td><strong>invites</strong></td><td>team_id, token_hash (unique), created_by, status (PENDING, USED, REVOKED), expires_at, used_by</td></tr>
-          <tr><td><strong>rehearsals</strong></td><td>team_id, user_id, title, type, audience_role, concern, goal, key_messages, difficulty, time_slot_min, deck_key, plan_status, plan (jsonb)</td></tr>
+          <tr><td><strong>rehearsals</strong></td><td>team_id, user_id, title, type, audience_role, concern, goal, key_messages, difficulty, time_slot_min, deck_key, plan_status, plan (jsonb), shared_with_team, shared_at, source_id (the shared rehearsal that this row is a copy of)</td></tr>
           <tr><td><strong>sessions</strong></td><td>rehearsal_id, team_id, user_id, status (LIVE, ANALYZING, DONE, FAILED), started_at, ended_at, duration_sec, transcript_key</td></tr>
           <tr><td><strong>feedback</strong></td><td>session_id (unique), rehearsal_id, team_id, user_id, readiness, result (jsonb), shared_with_owner</td></tr>
         </tbody>
@@ -461,6 +462,8 @@ flowchart TD
           <tr><td><strong>Own rehearsals, sessions, feedback</strong></td><td>Read. Change the share setting.</td><td>Read. Change the share setting.</td></tr>
           <tr><td><strong>Feedback of other members</strong></td><td>No access</td><td>Read only if <code>shared_with_owner</code> is true</td></tr>
           <tr><td><strong>Session list of other members</strong></td><td>No access</td><td>Count and date only</td></tr>
+          <tr><td><strong>Rehearsals shared with the team</strong></td><td>Read the list through a server route. Get a copy to practise. Change the share setting of own rehearsals only.</td><td>Same as a member</td></tr>
+          <tr><td><strong>Practice on a shared rehearsal</strong></td><td>The number of members who completed a session. No names and no scores.</td><td>Same as a member</td></tr>
           <tr><td><strong>Team and member list</strong></td><td>Read</td><td>Read and change</td></tr>
           <tr><td><strong>Invites</strong></td><td>No access</td><td>Make and revoke</td></tr>
         </tbody>
@@ -471,6 +474,7 @@ flowchart TD
         <li><span>For <code>rehearsals</code>, <code>sessions</code>, and <code>feedback</code>, grant <code>select</code> to <code>authenticated</code> with the policy <code>(select auth.uid()) = user_id</code>.</span></li>
         <li><span>For <code>feedback</code>, grant <code>update</code> on the column <code>shared_with_owner</code> only.</span></li>
         <li><span>Give no grant on <code>teams</code>, <code>memberships</code>, or <code>invites</code> to browser roles.</span></li>
+        <li><span>Do not add a team policy to <code>rehearsals</code>. The server lists shared rehearsals after it checks that the caller and the author are in the same team. The server makes one copy for each colleague (<code>source_id</code>, with a unique index on <code>source_id</code> and <code>user_id</code>). Sessions and feedback on the copy belong to that colleague.</span></li>
         <li><span>Do all writes in server routes with the <code>service_role</code> client. Each route checks the session and the role first.</span></li>
         <li><span>Put decks under <code>decks/{userId}/</code>. The server refuses a deck key with a different user ID.</span></li>
       </ol>

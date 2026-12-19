@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Check, Copy, LinkSimple, Trash, UserMinus } from "@phosphor-icons/react";
 import { api, type TeamInfo } from "@/lib/data";
+import type { TeamShared } from "@/lib/shared";
+import { SharedRehearsals } from "./SharedRehearsals";
 import styles from "@/components/app/app.module.css";
 import form from "@/components/auth/form.module.css";
 
@@ -18,6 +20,7 @@ const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { d
 
 export function TeamView() {
   const [info, setInfo] = useState<TeamInfo | null>(null);
+  const [shared, setShared] = useState<TeamShared>();
   const [error, setError] = useState<string>();
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
@@ -30,6 +33,8 @@ export function TeamView() {
       const t = await api<TeamInfo>("/api/team");
       setInfo(t);
       setName(t.team?.name ?? "");
+      // The page still works when this list cannot load.
+      api<TeamShared>("/api/team/rehearsals").then(setShared, () => undefined);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load your team.");
     }
@@ -120,6 +125,12 @@ export function TeamView() {
       </div>
 
       {error && <p className={styles.error} role="alert">{error}</p>}
+
+      {shared && (shared.teamSize > 1 || shared.items.length > 0) && (
+        <div style={{ marginBottom: 20 }}>
+          <SharedRehearsals shared={shared} titleId="shared-title" />
+        </div>
+      )}
 
       <div className={styles.grid2}>
         <section className={styles.card} aria-labelledby="members-title">
