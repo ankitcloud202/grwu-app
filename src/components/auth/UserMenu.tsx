@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { backend, currentUser } from "@/lib/backend";
 import { SignOut, SquaresFour, X } from "@phosphor-icons/react";
 import styles from "./UserMenu.module.css";
@@ -42,7 +41,6 @@ type Props = {
 
 /** Avatar with the user's initial (opens a profile dialog) and a sign-out button. */
 export function UserMenu({ profile, afterSignOut, signOutClassName, signOutBackdrop, compactSignOut }: Props) {
-  const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
 
@@ -51,9 +49,10 @@ export function UserMenu({ profile, afterSignOut, signOutClassName, signOutBackd
     try {
       await backend().auth.signOut();
       dialog.current?.close();
-      router.replace(afterSignOut);
-      router.refresh();
-    } finally {
+      // A full page load, not a client navigation: it drops every signed-in state
+      // (this nav's profile, the router cache), even when afterSignOut is the current page.
+      window.location.replace(afterSignOut);
+    } catch {
       setBusy(false);
     }
   }
