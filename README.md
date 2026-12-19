@@ -1,5 +1,7 @@
 # GRWU · Get Ready With Us
 
+**Category:** #workplace-efficiency · Built for the AWS "Amplify Your Ideas" hackathon with AWS Amplify Gen 3.
+
 GRWU (said "grew") is a voice AI rehearsal app for teams. Before a board review, a renewal call or a client dry run, you rehearse it out loud with a live AI audience that pushes back. Then you get a readiness score and the three fixes that matter most.
 
 ## Who it is for
