@@ -51,7 +51,7 @@ To keep costs predictable, each user can start 10 live rehearsals a day, a call 
 
 ## Try it
 
-- Live app: [URL]
+- Live app: https://grwu-app.amplify.app
 - Code: https://github.com/ankitcloud202/grwu-app
 - Demo video: [link]
 
