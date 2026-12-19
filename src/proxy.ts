@@ -9,7 +9,7 @@ import { getSessionCookie } from "@aws-amplifygen3/auth-js/server";
   This is an optimistic check on the cookie only. Every API route checks the session itself.
 */
 
-const PUBLIC_PATHS = new Set(["/", "/join", "/reset-password", "/api/invites/info"]);
+const PUBLIC_PATHS = new Set(["/", "/join", "/reset-password", "/terms", "/privacy", "/api/invites/info"]);
 const AUTH_PATHS = new Set(["/sign-in", "/sign-up", "/forgot-password"]);
 const AFTER_SIGN_IN = "/dashboard";
 

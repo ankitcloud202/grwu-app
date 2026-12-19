@@ -1,6 +1,9 @@
-import { LiquidGlass } from "@/components/brand/LiquidGlass";
-import { HeroArt } from "@/components/home/HeroArt";
 import { HeroCta } from "@/components/home/HeroCta";
+import { GoogleMeetMark } from "@/components/home/PlatformMarks";
+import { Microphone, PhoneDisconnect, VideoCamera } from "@phosphor-icons/react/ssr";
+import { LogoMark } from "@/components/brand/Logo";
+import Image from "next/image";
+import Link from "next/link";
 import { SiteNav } from "@/components/home/SiteNav";
 import {
   Faq,
@@ -21,9 +24,12 @@ import styles from "./page.module.css";
 // Falls back to showing everything after 3s if the motion script never runs.
 const motionGate = `if(!matchMedia("(prefers-reduced-motion: reduce)").matches){var d=document.documentElement;d.classList.add("motion-pending");setTimeout(function(){d.classList.remove("motion-pending")},3000)}`;
 
-const upcoming = [
-  { day: "Thursday", title: "Q3 board review", start: "10:00", end: "10:45", duration: "45 min", ready: 82 },
-  { day: "Friday", title: "Northwind renewal call", start: "14:00", end: "14:30", duration: "30 min", ready: 64 },
+// The hero card: a rehearsal in progress. Three AI personas, one speaking, and the captions.
+// The portraits are generated (Stable Image Core on Amazon Bedrock); nobody real.
+const room = [
+  { photo: "/avatars/dana.jpg", name: "Dana", role: "CFO", talking: true },
+  { photo: "/avatars/priya.jpg", name: "Priya", role: "Chair", talking: false },
+  { photo: "/avatars/tom.jpg", name: "Tom", role: "Investor", talking: false },
 ];
 
 export default function Home() {
@@ -33,11 +39,10 @@ export default function Home() {
       <SmoothScroll />
       <HeroMotion />
       <SiteNav />
-      <section className={styles.hero} aria-labelledby="hero-title" data-nav-tone="dark" data-hero>
-        <HeroArt className={styles.art} />
-        <div className={styles.ribs} aria-hidden="true" />
-        <div className={styles.scrim} aria-hidden="true" />
-        <div className={styles.noise} aria-hidden="true" />
+      <div className={styles.navRule} aria-hidden="true" />
+
+      <div className={styles.rail}>
+      <section className={styles.hero} aria-labelledby="hero-title" data-hero>
 
         <div className={styles.navSpace} aria-hidden="true" />
 
@@ -45,50 +50,82 @@ export default function Home() {
           {/* Desktop: the card floats on the right, centred vertically in the hero. */}
           <div className={styles.dockRail}>
             <div className={styles.dock} data-anim="card">
-              <aside className={styles.card} aria-label="Example: upcoming rehearsals">
-                <LiquidGlass />
-                <div className={styles.cardHead} data-anim-item>
-                  <span>Next 7 days</span>
-                  <span>{upcoming.length} events</span>
+              <div className={styles.shot}>
+              <aside className={styles.card} aria-label="Example: a rehearsal in progress in the GRWU app">
+                <div className={styles.winBar} data-anim-item>
+                  <LogoMark size={18} variant="onLight" animated={false} />
+                  <span className={styles.winTitle}>GRWU</span>
                 </div>
-                {upcoming.map((slot) => (
-                  <div className={styles.slot} key={slot.title} data-anim-item>
-                    <div className={styles.slotTop}>
-                      <span className={styles.slotDay}>{slot.day}</span>
-                      <span className={`${styles.ready} ${slot.ready >= 75 ? styles.readyGood : styles.readyLow}`}>
-                        Ready <span data-count>{slot.ready}</span>
+                <div className={styles.cardHead} data-anim-item>
+                  <span className={styles.cardTitle}>
+                    Q3 board review
+                    <span className={styles.cardMeta}>Thursday 10:00 · 45 min · Board</span>
+                  </span>
+                  <span className={styles.clock}>06:12 / 45:00</span>
+                </div>
+                <div className={styles.tiles} data-anim-item>
+                  {room.map((p) => (
+                    <div className={`${styles.tile} ${p.talking ? styles.talking : ""}`} key={p.name}>
+                      <span className={styles.avatar}>
+                        <Image className={styles.photo} src={p.photo} alt="" fill sizes="96px" priority />
+                      </span>
+                      <span className={styles.tileName}>
+                        <span className={styles.nameFull}>{p.name}, {p.role}</span>
+                        <span className={styles.nameShort}>{p.name}</span>
+                        {p.talking && <span className={styles.wave} aria-hidden="true" data-wave><i /><i /><i /><i /></span>}
                       </span>
                     </div>
-                    <div className={styles.slotTitle}>{slot.title}</div>
-                    <div className={styles.slotTime}>
-                      <span>{slot.start}</span>
-                      <span className={styles.line} />
-                      <span className={styles.dur}>{slot.duration}</span>
-                      <span className={styles.line} />
-                      <span>{slot.end}</span>
-                    </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
+                <div className={styles.captions} data-anim-item>
+                  <p><b>CFO</b>Hello everyone. Shall we start with the numbers?</p>
+                </div>
                 <div className={styles.cardFoot} data-anim-item>
-                  <span className={styles.wave} aria-hidden="true" data-wave><i /><i /><i /><i /></span>
-                  CFO persona is ready to rehearse
+                  <span className={styles.coach}>
+                    <LogoMark size={26} variant="onLight" />
+                    Coach is listening and taking notes
+                  </span>
                 </div>
               </aside>
+              </div>
+              {/* Floating chips: where the call is, who wants to speak, and the call controls. Desktop only. */}
+              <span className={`${styles.chip} ${styles.chipMeet}`} data-anim-item>
+                <GoogleMeetMark className={styles.chipLogo} />
+                Google Meet
+              </span>
+              <span className={`${styles.chip} ${styles.chipAsk}`} data-anim-item>
+                <span className={styles.chipAvatar}>
+                  <Image src="/avatars/tom.jpg" alt="" fill sizes="28px" />
+                </span>
+                Tom has a question
+                <i className={styles.chipDot} aria-hidden="true" />
+              </span>
+              <span className={`${styles.chip} ${styles.chipControls}`} data-anim-item aria-hidden="true">
+                <Microphone size={16} />
+                <VideoCamera size={16} />
+                <span className={styles.chipEnd}><PhoneDisconnect size={14} weight="fill" /></span>
+              </span>
             </div>
           </div>
 
           <div className={styles.copy} data-hero-copy>
             <h1 id="hero-title" className={styles.title} data-anim="title">
-              Rehearse the room <em>before</em> you walk into it.
+              <span className={styles.titleLine}>Rehearse the room</span>{" "}
+              <span className={styles.titleLine}><em>before</em> you walk into it.</span>
             </h1>
+            <p className={styles.lead} data-anim="cta">
+              Upload the deck. A live AI audience asks the questions you fear, in your own words and out loud.
+              You get a readiness score and three fixes before the meeting that counts.
+            </p>
             <div className={styles.cta}>
               <HeroCta />
+              <Link className={`${styles.btn} ${styles.btnGhost}`} href="#how" data-anim="cta">
+                See how it works
+              </Link>
             </div>
           </div>
         </div>
       </section>
-
-      <div className={styles.rail}>
         <Features />
         <HowItWorks />
         <FeedbackShowcase />

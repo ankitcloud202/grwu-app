@@ -52,9 +52,9 @@ const at = (n: number) => ({ "--n": n }) as CSSProperties;
 export function FeedbackDemo() {
   return (
     <Stage<S>
-      width={560}
-      height={518}
-      compact={{ below: 520, width: 358, height: 584 }}
+      width={520}
+      height={468}
+      compact={{ below: 400, width: 358, height: 584 }}
       initial={START}
       poster={DONE}
       play="once"

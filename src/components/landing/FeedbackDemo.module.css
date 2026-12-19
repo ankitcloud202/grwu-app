@@ -19,9 +19,9 @@
   position: absolute;
   left: 24px;
   top: 24px;
-  width: 512px;
+  width: 472px;
   box-sizing: border-box;
-  padding: 28px;
+  padding: 24px 26px 26px;
   border-radius: var(--grwu-radius-md);
   background: var(--grwu-white);
   box-shadow:
@@ -34,8 +34,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-bottom: 18px;
-  margin-bottom: 20px;
+  padding-bottom: 14px;
+  margin-bottom: 18px;
   border-bottom: 1px solid var(--fd-line);
 }
 .title {
@@ -88,18 +88,24 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Two columns of scores: label and value on one line, the track under them. */
 .scores {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 16px;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 22px;
 }
 .score {
   display: grid;
-  grid-template-columns: 172px minmax(0, 1fr) 32px;
+  grid-template-columns: minmax(0, 1fr) 32px;
   align-items: center;
-  gap: 16px;
+  gap: 8px 12px;
+}
+.score .track {
+  grid-column: 1 / -1;
+  grid-row: 2;
 }
 .label {
   color: var(--grwu-slate);
@@ -212,15 +218,10 @@
   padding: 20px;
 }
 .demo :global(.ss-stage[data-layout="compact"]) .title { font-size: 15px; }
-.demo :global(.ss-stage[data-layout="compact"]) .score {
-  grid-template-columns: minmax(0, 1fr) 32px;
-  row-gap: 8px;
+.demo :global(.ss-stage[data-layout="compact"]) .scores {
+  grid-template-columns: 1fr;
+  gap: 14px;
 }
-.demo :global(.ss-stage[data-layout="compact"]) .track {
-  grid-column: 1 / -1;
-  grid-row: 2;
-}
-.demo :global(.ss-stage[data-layout="compact"]) .scores { gap: 14px; }
 
 @media (prefers-reduced-motion: reduce) {
   .fill, .value, .skeleton, .fixText, .num, .pill, .pillState { transition: none; }

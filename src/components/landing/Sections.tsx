@@ -1,22 +1,21 @@
 import type { CSSProperties } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   ArrowRight,
   Check,
-  ClipboardText,
   Envelope,
-  Gauge,
   LockSimple,
-  Microphone,
   Plus,
   ShareNetwork,
 } from "@phosphor-icons/react/ssr";
 import { LogoMark } from "@/components/brand/Logo";
 import { LiquidGlass } from "@/components/brand/LiquidGlass";
+import { ParrotPeek } from "@/components/brand/ParrotPeek";
 import { Reveal } from "@/components/home/Reveal";
 import { AudienceArt, CallArt, DeckArt, DryRunArt, FeedbackArt, PresentationArt, PrivateArt } from "./FeatureArt";
 import { FeedbackDemo } from "./FeedbackDemo";
-import { StepsDemo } from "./StepsDemo";
+import { StepCard } from "./StepCard";
 import styles from "./landing.module.css";
 
 const i = (n: number) => ({ "--i": n }) as CSSProperties;
@@ -54,7 +53,7 @@ export function Features() {
 
 export function HowItWorks() {
   return (
-    <section className={`${styles.section} ${styles.white}`} aria-labelledby="how-title">
+    <section id="how" className={`${styles.section} ${styles.white}`} aria-labelledby="how-title">
       <div className={styles.wrap}>
         <header className={styles.head}>
           <h2 id="how-title" className={styles.h2}>
@@ -63,51 +62,17 @@ export function HowItWorks() {
           <p className={styles.lead}>No scripts to write. Bring what you already have for the meeting.</p>
         </header>
 
-        <StepsDemo className={styles.steps}>
-          <li style={i(0)} className={styles.step} data-step>
-            <span className={styles.stepNum} data-step-num>01</span>
-            <h3 className={styles.h3}>
-              <ClipboardText size={20} aria-hidden="true" /> Write a short brief
-            </h3>
-            <p className={styles.muted}>Pick the meeting type, who will be in the room, and the messages that must land. Add your deck.</p>
-            <div className={styles.mini}>
-              <span className={styles.chip} data-chip>Board review</span>
-              <span className={styles.chip} data-chip>Audience: CFO</span>
-              <span className={styles.chip} data-chip>45 min</span>
-              <span className={`${styles.chip} ${styles.chipFile}`} data-chip>
-                Q3-deck.pdf
-                <span className={styles.upload} aria-hidden="true" data-upload />
-              </span>
-            </div>
-          </li>
-          <li style={i(1)} className={styles.step} data-step>
-            <span className={styles.stepNum} data-step-num>02</span>
-            <h3 className={styles.h3}>
-              <Microphone size={20} aria-hidden="true" /> Rehearse out loud
-            </h3>
-            <p className={styles.muted}>The AI plays your audience by voice. It interrupts, pushes back, and asks the hard follow-up.</p>
-            <div className={`${styles.mini} ${styles.miniVoice}`}>
-              <span className={styles.voice} aria-hidden="true" data-voice>
-                <i /><i /><i /><i /><i /><i /><i />
-              </span>
-              <span className={styles.quote} data-quote>&ldquo;What happens if adoption is half of that?&rdquo;</span>
-            </div>
-          </li>
-          <li style={i(2)} className={styles.step} data-step>
-            <span className={styles.stepNum} data-step-num>03</span>
-            <h3 className={styles.h3}>
-              <Gauge size={20} aria-hidden="true" /> See your readiness
-            </h3>
-            <p className={styles.muted}>Get a score for this exact meeting and the three fixes that move it most. Then run it again.</p>
-            <div className={`${styles.mini} ${styles.miniScore}`}>
-              <span className={styles.scoreBig} data-score data-from="64">82</span>
-              <span className={styles.scoreMeta}>
-                <b>Ready</b>
-                <span className={styles.delta} data-delta>+18 since run 1</span>
-              </span>
-            </div>
-          </li>
-        </StepsDemo>
+        <Reveal as="ul" className={styles.steps}>
+          <StepCard index={0} scene="brief" photo="/steps/brief-sea.jpg" title="Write a short brief">
+            Pick the meeting type, who will be in the room, and the messages that must land. Add your deck.
+          </StepCard>
+          <StepCard index={1} scene="rehearse" photo="/steps/voice-sea.jpg" title="Rehearse out loud">
+            The AI plays your audience by voice. It interrupts, pushes back, and asks the hard follow-up.
+          </StepCard>
+          <StepCard index={2} scene="ready" photo="/steps/score-sea.jpg" title="See your readiness">
+            Get a score for this exact meeting and the three fixes that move it most. Then run it again.
+          </StepCard>
+        </Reveal>
       </div>
     </section>
   );
@@ -135,7 +100,12 @@ export function FeedbackShowcase() {
         </div>
 
         <div className={styles.report}>
-          <FeedbackDemo />
+          <div className={styles.showArt}>
+            <Image className={styles.showPhoto} src="/steps/brief-sea.jpg" alt="" fill sizes="(min-width: 961px) 620px, 100vw" />
+            <div className={styles.showPaper}>
+              <FeedbackDemo />
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -195,11 +165,12 @@ export function UseCases() {
 
 /* ---------- Teams ---------- */
 
+// Portraits are generated (Stable Image Core on Amazon Bedrock); nobody real.
 const members = [
-  { initials: "AM", name: "Alex Morgan", role: "Owner", sessions: 9, shared: true },
-  { initials: "PS", name: "Priya Shah", role: "Member", sessions: 6, shared: true },
-  { initials: "JL", name: "Jonas Lind", role: "Member", sessions: 4, shared: false },
-  { initials: "MR", name: "Maya Ruiz", role: "Member", sessions: 2, shared: false },
+  { photo: "/avatars/alex.jpg", name: "Alex Morgan", role: "Owner", sessions: 9, shared: true },
+  { photo: "/avatars/priya-shah.jpg", name: "Priya Shah", role: "Member", sessions: 6, shared: true },
+  { photo: "/avatars/jonas.jpg", name: "Jonas Lind", role: "Member", sessions: 4, shared: false },
+  { photo: "/avatars/maya.jpg", name: "Maya Ruiz", role: "Member", sessions: 2, shared: false },
 ];
 
 export function Teams() {
@@ -236,7 +207,9 @@ export function Teams() {
             <ul className={styles.members}>
               {members.map((m) => (
                 <li key={m.name}>
-                  <span className={styles.avatar} aria-hidden="true">{m.initials}</span>
+                  <span className={styles.avatar} aria-hidden="true">
+                    <Image src={m.photo} alt="" fill sizes="36px" />
+                  </span>
                   <span className={styles.memberName}>
                     <b>{m.name}</b>
                     <span className={styles.muted}>{m.role}</span>
@@ -351,16 +324,19 @@ export function Faq() {
 
 /* ---------- Final call to action + footer ---------- */
 
+/* The stage: the closing call to action. A dark field, a stage glow on the horizon, the parrot
+   coming up from the bottom edge, and two of the audience's questions floating beside it. */
 export function FinalCta() {
   return (
     <section className={`${styles.section} ${styles.white} ${styles.ctaSection}`} aria-labelledby="cta-title">
       <div className={styles.wrap}>
         <div className={styles.cta} data-nav-tone="dark">
+          <div className={styles.ctaGlow} aria-hidden="true" />
           <div className={styles.ctaRibs} aria-hidden="true" />
           <h2 id="cta-title" className={styles.ctaTitle}>
-            Your next room is <em>waiting</em>.
+            Say it out loud <em>before</em> it counts.
           </h2>
-          <p className={styles.ctaLead}>Make your team in two minutes. Rehearse your first meeting today.</p>
+          <p className={styles.ctaLead}>A live AI audience for the board review, the renewal call and the pitch. Rehearse, get scored, walk in ready.</p>
           <div className={styles.ctaActions}>
             <Link className={styles.ctaLight} href="/sign-up">
               <span className={styles.dot} />
@@ -371,6 +347,13 @@ export function FinalCta() {
               Sign in
             </Link>
           </div>
+          <span className={`${styles.ctaWhisper} ${styles.ctaWhisperLeft}`} aria-hidden="true">
+            <b>Chair</b>What is the ask, in one line?
+          </span>
+          <span className={`${styles.ctaWhisper} ${styles.ctaWhisperRight}`} aria-hidden="true">
+            <b className={styles.ctaWhisperPink}>CFO</b>And if churn doubles?
+          </span>
+          <ParrotPeek className={styles.ctaBird} />
         </div>
       </div>
     </section>
@@ -386,9 +369,9 @@ export function Footer() {
           GRWU
         </Link>
         <nav className={styles.footerLinks} aria-label="Footer">
-          <Link href="#product">Product</Link>
-          <Link href="#teams">For teams</Link>
-          <Link href="#pricing">Pricing</Link>
+          <Link href="/#product">Product</Link>
+          <Link href="/#teams">For teams</Link>
+          <Link href="/#pricing">Pricing</Link>
           <Link href="/terms">Terms</Link>
           <Link href="/privacy">Privacy</Link>
         </nav>

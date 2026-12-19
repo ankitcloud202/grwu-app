@@ -1,0 +1,90 @@
+/* Legal pages (Terms, Privacy): a quiet reading column inside the same rail as the landing page. */
+.page {
+  background: var(--grwu-white);
+  color: var(--grwu-ink);
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+.rail {
+  --rail-line: color-mix(in srgb, var(--grwu-slate) 16%, transparent);
+  width: min(1240px, calc(100% - 32px));
+  margin-inline: auto;
+  border-inline: 1px solid var(--rail-line);
+  flex: 1;
+}
+@media (min-width: 900px) {
+  .rail { width: min(1240px, calc(100% - 40px)); }
+}
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 64px;
+  padding-inline: clamp(20px, 4vw, 40px);
+  border-bottom: 1px solid var(--rail-line);
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.back {
+  font-size: var(--grwu-text-sm);
+  font-weight: 500;
+  color: var(--grwu-slate);
+}
+.back:hover { color: var(--grwu-ink); }
+.article {
+  max-width: 44rem;
+  padding: clamp(40px, 6vw, 72px) clamp(20px, 4vw, 40px) clamp(56px, 8vw, 96px);
+}
+.eyebrow {
+  font: 500 var(--grwu-text-xs) / 1 var(--grwu-font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--grwu-slate);
+}
+.title {
+  margin: 14px 0 0;
+  font-weight: 300;
+  font-size: clamp(2rem, 4vw, 3rem);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+.title em { font-style: normal; font-weight: 500; }
+.lead {
+  margin: 16px 0 0;
+  font-size: var(--grwu-text-lg);
+  line-height: 1.5;
+  color: var(--grwu-slate);
+}
+.note {
+  margin: 24px 0 0;
+  padding: 12px 14px;
+  border-radius: var(--grwu-radius-sm);
+  background: var(--grwu-mist);
+  font-size: var(--grwu-text-sm);
+  line-height: 1.5;
+}
+.article h2 {
+  margin: 40px 0 10px;
+  font-size: var(--grwu-text-lg);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.article p,
+.article li {
+  margin: 0 0 12px;
+  font-size: var(--grwu-text-md);
+  line-height: 1.6;
+}
+.article ul {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+.article li { margin-bottom: 6px; }
+.article a { color: var(--grwu-sky); text-decoration: underline; text-underline-offset: 3px; }

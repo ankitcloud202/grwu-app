@@ -2,14 +2,30 @@
 
 /* Sections live inside the page's bordered column; each one is split from the next by a hairline. */
 .section {
+  position: relative;
   padding-block: clamp(64px, 9vw, 120px);
   padding-inline: clamp(20px, 4vw, 56px);
   color: var(--grwu-ink);
-  border-top: 1px solid color-mix(in srgb, var(--grwu-slate) 16%, transparent);
 }
-.section:first-child { border-top: 0; }
+/* The rule above each section runs the full width of the page, across the rail's vertical lines. */
+.section::before,
+.footer::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 100vw;
+  height: 1px;
+  transform: translateX(-50%);
+  background: color-mix(in srgb, var(--grwu-slate) 16%, transparent);
+  pointer-events: none;
+}
+.section:first-child::before { display: none; }
 .white { background: var(--grwu-white); }
-.mist { background: var(--grwu-mist); }
+/* Mist sections fade in from white and out again, so the tint never has a hard edge. */
+.mist {
+  background: linear-gradient(to bottom, var(--grwu-white) 0%, var(--grwu-mist) 26%, var(--grwu-mist) 74%, var(--grwu-white) 100%);
+}
 
 .wrap {
   max-width: 1200px;
@@ -154,93 +170,81 @@
 .step {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 24px;
-  border-radius: var(--grwu-radius-md);
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--grwu-radius-sm);
   background: var(--grwu-white);
   border: 1px solid color-mix(in srgb, var(--grwu-slate) 18%, transparent);
   min-width: 0;
 }
 .step .muted { margin: 0; font-size: var(--grwu-text-md); }
-/* Cards sit above the flow line, so the line only shows in the gaps between them. */
-.step {
+
+/* The picture half: a generated photograph, softened and shaded, with a white paper panel on top
+   that holds the step's small UI and a short checklist. */
+.stepArt {
   position: relative;
+  aspect-ratio: 1 / 1.16; /* the paper inside is 300 x 336, the scenes' design size */
+  overflow: hidden;
+  padding: 9% 10%;
+  background: var(--grwu-ink);
+}
+.stepPhoto {
+  object-fit: cover;
+  transform: scale(1.1);
+  filter: blur(5px) saturate(1.05);
+}
+.stepArt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--grwu-ink) 8%, transparent) 0%, transparent 40%, color-mix(in srgb, var(--grwu-ink) 58%, transparent) 100%);
+}
+/* Heavy film grain over the photo, under the paper. */
+.stepArt::before {
+  content: "";
+  position: absolute;
+  inset: 0;
   z-index: 1;
-  transition: border-color 0.8s ease, box-shadow 0.8s ease;
-}
-/* A card the shimmer has finished lapping keeps a soft glowing border (StepsDemo). */
-.step[data-done] {
-  border-color: color-mix(in srgb, var(--grwu-sky) 55%, transparent);
-  box-shadow: 0 14px 36px -22px color-mix(in srgb, var(--grwu-sky) 70%, transparent);
-}
-/* The number is a small pill that sits on top of the flow line. Negative margins keep the text where it was. */
-.stepNum {
-  align-self: flex-start;
-  padding: 4px 9px;
-  margin: -4px 0 -4px -9px;
-  border-radius: var(--grwu-radius-pill);
-  background: var(--grwu-white);
-  font: 500 var(--grwu-text-sm) / 1 var(--grwu-font-mono);
-  color: var(--grwu-sky);
-  letter-spacing: 0.04em;
-  transition: background-color 0.35s ease, color 0.35s ease, box-shadow 0.35s ease;
-}
-.stepNum[data-lit] {
-  background: var(--grwu-sky-soft);
-  color: var(--grwu-ink);
-  box-shadow:
-    0 0 0 1px var(--grwu-sky),
-    0 0 16px color-mix(in srgb, var(--grwu-sky) 55%, transparent);
-}
-
-/* Flow line from 01 to 03 (desktop only). It runs behind the cards at the height of the step
-   numbers, so it shows in the gaps. StepsDemo positions and plays it. */
-.stepsWrap { position: relative; }
-.flow {
-  position: absolute;
-  z-index: 0;
-  height: 2px;
   pointer-events: none;
-  display: none;
+  opacity: 0.55;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.4 -0.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
 }
-@media (min-width: 961px) {
-  .flow { display: block; }
-}
-.flowTrack {
-  position: absolute;
-  inset: 0;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--grwu-sky) 35%, transparent);
-}
-
-/* The travelling shimmer (desktop only). One path runs around each card's border and along the
-   connecting line; three dashes (tail, body, head) make a soft comet. Drawn above the cards. */
-.comet {
-  position: absolute;
-  inset: 0;
+.stepPaper {
+  position: relative;
   z-index: 2;
-  overflow: visible;
-  pointer-events: none;
-  display: none;
-  opacity: 0;
-  visibility: hidden;
+  height: 100%;
+  padding: 16px 14px 14px;
+  border-radius: 4px;
+  background: var(--grwu-white);
+  box-shadow: 0 30px 60px -28px color-mix(in srgb, var(--grwu-ink) 70%, transparent);
 }
-@media (min-width: 961px) {
-  .comet { display: block; }
+.corner {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  background: var(--grwu-sky);
+  transform: rotate(45deg);
 }
-.comet path {
-  fill: none;
-  stroke: var(--grwu-sky);
-  stroke-width: 1.5;
-  stroke-opacity: 0.13;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.cornerTl { left: -4px; top: -4px; }
+.cornerTr { right: -4px; top: -4px; }
+.cornerBl { left: -4px; bottom: -4px; }
+.cornerBr { right: -4px; bottom: -4px; }
+/* The text half: plain white, a hairline above it. */
+.stepBody {
+  display: grid;
+  gap: 10px;
+  padding: 22px 24px 26px;
+  border-top: 1px solid color-mix(in srgb, var(--grwu-slate) 14%, transparent);
 }
-.cometHead {
-  fill: var(--grwu-white);
-  filter:
-    drop-shadow(0 0 2px var(--grwu-sky))
-    drop-shadow(0 0 6px color-mix(in srgb, var(--grwu-sky) 70%, transparent));
+.stepTitle {
+  margin: 0;
+  font-size: var(--grwu-text-lg);
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
 }
 .mini {
   margin-top: auto;
@@ -380,6 +384,40 @@
 }
 
 .report { min-width: 0; }
+/* The feedback card on a softened, grainy sea photo, like the step cards. */
+.showArt {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--grwu-radius-sm);
+  padding: clamp(14px, 2.6vw, 26px);
+  background: var(--grwu-ink);
+}
+.showPhoto {
+  object-fit: cover;
+  transform: scale(1.1);
+  filter: blur(5px) saturate(1.05);
+}
+.showArt::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.55;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.4 -0.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+}
+.showArt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--grwu-ink) 8%, transparent) 0%, transparent 40%, color-mix(in srgb, var(--grwu-ink) 50%, transparent) 100%);
+}
+.showPaper {
+  position: relative;
+  z-index: 2;
+}
 .reportCard {
   padding: clamp(18px, 2.4vw, 28px);
   border-radius: var(--grwu-radius-md);
@@ -532,14 +570,16 @@
 }
 .members li + li { border-top: 1px solid color-mix(in srgb, var(--grwu-slate) 12%, transparent); }
 .avatar {
+  position: relative;
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font: 500 var(--grwu-text-xs) / 1 var(--grwu-font-mono);
-  background: var(--grwu-ink);
-  color: var(--grwu-white);
+  overflow: hidden;
+  background: var(--grwu-mist);
+}
+.avatar img {
+  object-fit: cover;
+  object-position: 50% 18%;
 }
 .memberName {
   display: grid;
@@ -689,15 +729,30 @@
   position: relative;
   overflow: hidden;
   border-radius: calc(var(--grwu-radius-md) * 1.5);
-  padding: clamp(48px, 8vw, 96px) clamp(24px, 6vw, 72px);
-  background: var(--grwu-gradient);
+  padding: clamp(56px, 8vw, 96px) clamp(24px, 6vw, 72px) 240px;
+  background: var(--grwu-ink);
   color: var(--grwu-white);
   text-align: center;
+}
+@media (min-width: 900px) {
+  .cta { padding-bottom: 300px; }
+}
+/* Stage light on the horizon: Sky Blue centre, Hot Pink and pale blue at the wings. */
+.ctaGlow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(70% 55% at 50% 104%, var(--grwu-sky) 0%, transparent 70%),
+    radial-gradient(40% 35% at 76% 108%, var(--grwu-pink) 0%, transparent 70%),
+    radial-gradient(40% 35% at 24% 108%, color-mix(in srgb, var(--grwu-white) 55%, var(--grwu-sky)) 0%, transparent 70%);
+  filter: blur(40px);
 }
 .ctaRibs {
   position: absolute;
   inset: 0;
   pointer-events: none;
+  mask-image: linear-gradient(to top, black 0%, transparent 60%);
   background: repeating-linear-gradient(
     90deg,
     color-mix(in srgb, var(--grwu-white) 7.5%, transparent) 0 1px,
@@ -752,6 +807,55 @@
   z-index: 0;
   color: var(--grwu-white);
 }
+/* The audience's questions, floating beside the bird. Desktop only. */
+.ctaWhisper {
+  position: absolute;
+  z-index: 1;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: var(--grwu-radius-pill);
+  background: color-mix(in srgb, var(--grwu-white) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--grwu-white) 24%, transparent);
+  font-size: var(--grwu-text-sm);
+  font-weight: 300;
+  white-space: nowrap;
+  animation: cta-float 7s ease-in-out infinite;
+}
+.ctaWhisper b {
+  font: 500 0.6875rem / 1 var(--grwu-font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--grwu-sky);
+}
+.ctaWhisperPink { color: var(--grwu-pink) !important; }
+.ctaWhisperLeft { left: calc(50% - 420px); bottom: 150px; }
+.ctaWhisperRight { left: calc(50% + 180px); bottom: 210px; animation-delay: -3s; }
+@media (min-width: 900px) {
+  .ctaWhisper { display: inline-flex; }
+}
+@keyframes cta-float {
+  50% { transform: translateY(-6px); }
+}
+/* The parrot on stage: ParrotPeek's drawing, held up instead of looping, eyes still looking around. */
+.ctaBird {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: -2px;
+  transform: translateX(-50%);
+  width: clamp(200px, 26vw, 320px);
+  filter: drop-shadow(0 20px 40px color-mix(in srgb, var(--grwu-ink) 70%, transparent));
+}
+.ctaBird svg {
+  animation: cta-rise 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transform: translateY(0);
+}
+@keyframes cta-rise {
+  from { transform: translateY(60%); }
+}
 .dot {
   width: 7px;
   height: 7px;
@@ -762,11 +866,11 @@
 
 /* ---------- Footer ---------- */
 .footer {
+  position: relative;
   background: var(--grwu-white);
   color: var(--grwu-ink);
   padding-block: 28px max(28px, env(safe-area-inset-bottom, 0px));
   padding-inline: clamp(20px, 4vw, 56px);
-  border-top: 1px solid color-mix(in srgb, var(--grwu-slate) 16%, transparent);
 }
 .footerRow {
   display: flex;
@@ -816,4 +920,9 @@
   .ctaLight,
   .ctaGlass,
   .faqIcon { transition: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ctaWhisper,
+  .ctaBird svg { animation: none; }
 }

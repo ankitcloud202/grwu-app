@@ -53,18 +53,26 @@ export function HeroMotion() {
           { y: 0, autoAlpha: 1, duration: 0.6, ease: "power2.out", clearProps: "transform" },
           0.55,
         )
-          .from(card ?? [], { xPercent: 115, duration: 1.2 }, 0.2)
-          .from(q("[data-anim-item]"), { y: 16, autoAlpha: 0, duration: 0.7, stagger: 0.1 }, 0.6)
-          // 2. Readiness scores count up from 0.
-          .from(q("[data-count]"), { textContent: 0, snap: { textContent: 1 }, duration: 1.2, ease: "power2.out", stagger: 0.15 }, 0.75);
+          // Explicit ends everywhere, for the same reason: a "from" run twice records a mid-slide card as its end.
+          .fromTo(card ?? [], { xPercent: 115 }, { xPercent: 0, duration: 1.2 }, 0.2)
+          .fromTo(q("[data-anim-item]"), { y: 16, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.7, stagger: 0.1 }, 0.6);
+        // 2. Readiness scores count up from 0 to the number in the markup (kept on the element for re-runs).
+        (q("[data-count]") as HTMLElement[]).forEach((el, i) => {
+          el.dataset.countTo ??= el.textContent ?? "0";
+          tl.fromTo(
+            el,
+            { textContent: 0 },
+            { textContent: Number(el.dataset.countTo), snap: { textContent: 1 }, duration: 1.2, ease: "power2.out" },
+            0.75 + i * 0.15,
+          );
+        });
       });
       document.fonts.ready.then(play);
 
-      // 3. Scroll depth: the picture moves slower than the page and the copy lifts away.
+      // 3. Scroll depth: the copy lifts away as the page scrolls.
       // Explicit start values (fromTo), so a page reloaded while scrolled down still returns to 0 at the top.
       // The card has no scroll movement: moving it up slid it under the fixed navbar.
       const scroll = { trigger: hero, start: "top top", end: "bottom top", scrub: true };
-      gsap.fromTo(q("[data-hero-art]"), { yPercent: 0 }, { yPercent: 10, ease: "none", scrollTrigger: scroll });
       gsap.fromTo(q("[data-hero-copy]"), { y: 0 }, { y: -70, ease: "none", scrollTrigger: scroll });
 
       // 4. Waveform: idles slowly, talks faster while the card is hovered.

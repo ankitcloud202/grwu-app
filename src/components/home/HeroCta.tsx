@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import Link from "next/link";
 import { ArrowRight } from "@phosphor-icons/react";
+import { SpecularButton } from "@/components/brand/SpecularButton";
 import styles from "@/app/page.module.css";
 
 /*
-  The hero's main button. "Start a dry run" slides to "Get it done & dusted" on hover.
-  The label area hugs the visible label: both widths are measured into --w-a and --w-b, and the
+  The hero's main button: a solid Ink pill with a line of light on its edge that follows the
+  mouse (SpecularButton). "Start a dry run" slides to "Get it done & dusted" on hover. The
+  label area hugs the visible label: both widths are measured into --w-a and --w-b, and the
   width eases between them, so the arrow always sits right after the text.
 */
 export function HeroCta() {
@@ -28,9 +29,24 @@ export function HeroCta() {
   }, []);
 
   return (
-    <Link
-      className={`${styles.btn} ${styles.btnLight} ${styles.push}`}
+    <SpecularButton
       href="/sign-up"
+      size="md"
+      radius={999}
+      tint="var(--grwu-ink)"
+      tintOpacity={1}
+      textColor="var(--grwu-white)"
+      lineColor="var(--grwu-white)"
+      baseColor="var(--grwu-slate)"
+      intensity={1}
+      idleIntensity={0.35}
+      shineSize={10}
+      shineFade={34}
+      thickness={1.2}
+      glow={1}
+      followMouse
+      proximity={250}
+      className={`${styles.btn} ${styles.heroBtn}`}
       data-anim="cta"
       aria-label="Start a dry run"
     >
@@ -39,6 +55,6 @@ export function HeroCta() {
         <span>Get it done &amp; dusted</span>
       </span>
       <ArrowRight className={styles.pushArrow} size={18} weight="bold" aria-hidden="true" />
-    </Link>
+    </SpecularButton>
   );
 }
