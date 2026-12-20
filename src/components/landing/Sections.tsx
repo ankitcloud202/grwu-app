@@ -398,7 +398,7 @@ const footerColumns = [
 
 /*
   The footer: the brand and the links on a pale sky, then a quiet scene that the page fades
-  into. The parrot looks out from behind a Sky Blue hill, above the clouds. The scene is
+  into. The parrot looks out from behind a Sky Blue hill, with paler ridges behind it, above the clouds. The scene is
   decoration only (aria-hidden); it is drawn with CSS and the same vector bird as the logo.
 */
 export function Footer() {
@@ -435,6 +435,8 @@ export function Footer() {
       <div className={styles.scene} aria-hidden="true">
         <div className={styles.sceneGlow} />
         <span className={`${styles.sceneCloud} ${styles.sceneCloudFar}`} />
+        <div className={`${styles.sceneRidge} ${styles.sceneRidgeLeft}`} />
+        <div className={`${styles.sceneRidge} ${styles.sceneRidgeRight}`} />
         <ParrotPeek className={styles.sceneBird} outlined />
         <div className={styles.sceneHill} />
         <span className={`${styles.sceneCloud} ${styles.sceneCloudLeft}`} />

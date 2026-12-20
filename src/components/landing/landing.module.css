@@ -913,7 +913,7 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 8px 24px;
-  margin-top: clamp(32px, 5vw, 56px);
+  margin-top: clamp(28px, 4vw, 44px);
   font: 400 var(--grwu-text-xs) / 1.4 var(--grwu-font-mono);
   color: var(--grwu-slate);
 }
@@ -929,8 +929,7 @@
 */
 .scene {
   position: relative;
-  height: clamp(230px, 32vw, 400px);
-  margin-top: clamp(8px, 2vw, 24px);
+  height: clamp(190px, 24vw, 300px);
   overflow: hidden;
   pointer-events: none;
 }
@@ -938,17 +937,17 @@
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(34% 46% at 50% 56%, color-mix(in srgb, var(--grwu-pink-soft) 85%, transparent) 0%, transparent 70%),
-    radial-gradient(60% 60% at 50% 70%, color-mix(in srgb, var(--grwu-white) 80%, transparent) 0%, transparent 72%);
+    radial-gradient(30% 50% at 50% 50%, color-mix(in srgb, var(--grwu-pink-soft) 80%, transparent) 0%, transparent 70%),
+    radial-gradient(60% 70% at 50% 60%, color-mix(in srgb, var(--grwu-white) 80%, transparent) 0%, transparent 72%);
 }
 /* The parrot: ParrotPeek's drawing, held up instead of looping. Its eyes still look around. */
 .sceneBird {
   position: absolute;
   left: 50%;
-  bottom: calc(44% - 16px);
-  width: clamp(118px, 15vw, 184px);
+  bottom: calc(50% - 14px);
+  width: clamp(112px, 14vw, 176px);
   transform: translateX(-50%);
-  filter: drop-shadow(0 10px 22px color-mix(in srgb, var(--grwu-sky) 35%, transparent));
+  filter: drop-shadow(0 8px 18px color-mix(in srgb, var(--grwu-sky) 30%, transparent));
 }
 .sceneBird svg {
   animation: scene-rise 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -957,19 +956,65 @@
 @keyframes scene-rise {
   from { transform: translateY(60%); }
 }
-/* A wide Sky Blue hill: the top of a large ellipse, lit from above. */
+/*
+  The land is three ridges, each the top of a large ellipse. The two far ones are pale and sit
+  to the sides, so the scene has depth; the near one, in the centre, is the hill the parrot
+  looks over. Tone goes from light at the back to Sky Blue at the front, like haze.
+*/
+.sceneRidge,
 .sceneHill {
   position: absolute;
-  left: 50%;
-  top: 56%;
-  width: clamp(520px, 74%, 980px);
-  aspect-ratio: 1.9;
-  transform: translateX(-50%);
   border-radius: 50%;
+  transform: translateX(-50%);
+}
+.sceneRidge {
+  aspect-ratio: 2.6;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--grwu-white) 70%, transparent);
+}
+.sceneRidgeLeft {
+  left: 18%;
+  top: 58%;
+  width: clamp(420px, 62%, 860px);
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--grwu-sky) 16%, var(--grwu-white)) 0%, color-mix(in srgb, var(--grwu-sky) 30%, var(--grwu-white)) 40%);
+}
+.sceneRidgeRight {
+  left: 84%;
+  top: 64%;
+  width: clamp(460px, 70%, 940px);
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--grwu-sky) 26%, var(--grwu-white)) 0%, color-mix(in srgb, var(--grwu-sky) 44%, var(--grwu-white)) 40%);
+}
+/* The near hill: a lit crest that deepens to Sky Blue, with the brand's fine ribbed-glass lines. */
+.sceneHill {
+  left: 50%;
+  top: 50%;
+  width: clamp(500px, 66%, 900px);
+  aspect-ratio: 2;
+  overflow: hidden;
   background:
-    radial-gradient(46% 22% at 50% 0%, color-mix(in srgb, var(--grwu-white) 42%, transparent) 0%, transparent 100%),
-    linear-gradient(to bottom, color-mix(in srgb, var(--grwu-sky) 72%, var(--grwu-white)) 0%, var(--grwu-sky) 40%);
-  box-shadow: inset 0 2px 0 color-mix(in srgb, var(--grwu-white) 60%, transparent);
+    radial-gradient(16% 7% at 50% 0%, color-mix(in srgb, var(--grwu-ink) 16%, transparent) 0%, transparent 100%),
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--grwu-sky) 50%, var(--grwu-white)) 0%,
+      color-mix(in srgb, var(--grwu-sky) 78%, var(--grwu-white)) 16%,
+      var(--grwu-sky) 44%
+    );
+  box-shadow:
+    inset 0 1.5px 0 color-mix(in srgb, var(--grwu-white) 85%, transparent),
+    inset 0 22px 34px -16px color-mix(in srgb, var(--grwu-white) 50%, transparent),
+    0 -14px 50px color-mix(in srgb, var(--grwu-sky) 16%, transparent);
+}
+.sceneHill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--grwu-white) 16%, transparent) 0 1px,
+    transparent 1px 4px,
+    color-mix(in srgb, var(--grwu-ink) 5%, transparent) 4px 5px,
+    transparent 5px 11px
+  );
+  mask-image: linear-gradient(to bottom, black 0%, transparent 38%);
 }
 /* Clouds: soft White shapes. The near ones overlap the hill, so it rises out of them. */
 .sceneCloud {
