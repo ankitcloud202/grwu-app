@@ -16,6 +16,7 @@
   left: 50%;
   width: 100vw;
   height: 1px;
+  z-index: 4; /* above section content: the product panel has its own background and edge fades */
   transform: translateX(-50%);
   background: color-mix(in srgb, var(--grwu-slate) 16%, transparent);
   pointer-events: none;
@@ -95,22 +96,9 @@
 }
 
 /* ---------- Features ---------- */
-.features {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 32px;
-}
-.features li {
-  display: grid;
-  gap: 8px;
-  align-content: start;
-  padding-top: 20px;
-  border-top: 1px solid color-mix(in srgb, var(--grwu-slate) 22%, transparent);
-  min-width: 0;
-}
+/* The product section is edge to edge: FeatureTabs draws its own columns and rules. */
+.flush { padding: 0; }
+
 /* Isometric illustration panel (FeatureArt.tsx): features and use cases. */
 .art {
   --iso-ink: var(--grwu-ink);
@@ -152,11 +140,6 @@
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.3; transform: scale(0.7); }
 }
-.features b {
-  font-weight: 500;
-  font-size: var(--grwu-text-md);
-}
-.features .muted { font-size: var(--grwu-text-sm); }
 
 /* ---------- How it works ---------- */
 .steps {
@@ -999,7 +982,6 @@
 
 /* ---------- Responsive ---------- */
 @media (max-width: 960px) {
-  .features { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .steps,
   .cases { grid-template-columns: minmax(0, 1fr); }
   .split,
@@ -1007,7 +989,6 @@
   .splitReverse .splitCopy { order: 0; }
 }
 @media (max-width: 520px) {
-  .features { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .bars li { grid-template-columns: minmax(0, 1fr) 2.5rem; }
   .bars .barTrack { grid-column: 1 / -1; grid-row: 2; }
   .members li { grid-template-columns: auto minmax(0, 1fr) auto; }

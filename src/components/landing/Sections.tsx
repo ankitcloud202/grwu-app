@@ -14,7 +14,8 @@ import { AuthLink } from "@/components/home/AuthLink";
 import { LiquidGlass } from "@/components/brand/LiquidGlass";
 import { ParrotPeek } from "@/components/brand/ParrotPeek";
 import { Reveal } from "@/components/home/Reveal";
-import { AudienceArt, CallArt, DeckArt, DryRunArt, FeedbackArt, PresentationArt, PrivateArt } from "./FeatureArt";
+import { CallArt, DryRunArt, PresentationArt } from "./FeatureArt";
+import { FeatureTabs } from "./FeatureTabs";
 import { FeedbackDemo } from "./FeedbackDemo";
 import { StepCard } from "./StepCard";
 import styles from "./landing.module.css";
@@ -23,29 +24,10 @@ const i = (n: number) => ({ "--i": n }) as CSSProperties;
 
 /* ---------- Features ---------- */
 
-const features = [
-  { art: DeckArt, title: "Your real deck", text: "Upload the slides. The panel asks about them." },
-  { art: AudienceArt, title: "Your real audience", text: "CFO, buyer, or board, built from your brief." },
-  { art: FeedbackArt, title: "Feedback in a minute", text: "A readiness score and your top three fixes." },
-  { art: PrivateArt, title: "Private by default", text: "You choose what your team owner sees." },
-];
-
 export function Features() {
   return (
-    <section id="product" className={`${styles.section} ${styles.white}`} aria-label="What GRWU does">
-      <div className={styles.wrap}>
-        <Reveal as="ul" className={styles.features}>
-          {features.map(({ art: Art, title, text }, n) => (
-            <li key={title} style={i(n)}>
-              <span className={styles.art}>
-                <Art />
-              </span>
-              <b>{title}</b>
-              <span className={styles.muted}>{text}</span>
-            </li>
-          ))}
-        </Reveal>
-      </div>
+    <section id="product" className={`${styles.section} ${styles.white} ${styles.flush}`} aria-label="What GRWU does">
+      <FeatureTabs />
     </section>
   );
 }
