@@ -256,7 +256,7 @@ export function Pricing() {
                 "Presentations, customer calls, client dry runs",
                 "Deck upload and a persona for each rehearsal",
                 "Readiness score and top three fixes",
-                "Up to 10 rehearsals per person per day",
+                "Up to 5 rehearsals per person per day, 80 per month",
               ].map((t) => (
                 <li key={t}>
                   <Check size={16} weight="bold" aria-hidden="true" />

@@ -48,7 +48,7 @@ GRWU has two kinds of cost: a small fixed base, and a cost per rehearsal.
 - **One rehearsal** (a plan from Claude, a live voice call on AgentCore with Nova 2.5 Sonic, and feedback from Claude): about [fill in] for a 10-minute call.
 - **Storage (S3):** close to zero. Briefs are deleted after 7 days.
 
-To keep costs predictable, each user can start 10 live rehearsals a day, a call ends after 30 minutes, and it closes after 2 minutes of silence. Over the judging period, the total came to [fill in].
+To keep costs predictable, each user can start 5 live rehearsals a day and 80 a month, a call ends after 30 minutes, and it closes after 2 minutes of silence. Over the judging period, the total came to [fill in].
 
 ## Try it
 

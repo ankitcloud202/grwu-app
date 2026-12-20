@@ -9,7 +9,9 @@ import { ownRehearsal, type Plan } from "./rehearsals";
 import { readJson, writeJson } from "./s3";
 import { countFillers, countWords } from "@/lib/coach";
 
-const SESSIONS_PER_DAY = 10;
+/* Pilot limits for each person. They also cap what one account can spend on Bedrock. */
+const SESSIONS_PER_DAY = 5;
+const SESSIONS_PER_MONTH = 80;
 
 type SessionRow = {
   id: string;
@@ -34,7 +36,7 @@ type Transcript = {
 };
 
 /*
-  Starts a live rehearsal: checks the daily limit, makes the Session row, writes the brief the
+  Starts a live rehearsal: checks the daily and monthly limits, makes the Session row, writes the brief the
   agent reads (briefs/{id}.json), and returns a short-lived presigned WebSocket URL.
 */
 export async function startSession(caller: Caller, rehearsalId: string) {
@@ -43,15 +45,20 @@ export async function startSession(caller: Caller, rehearsalId: string) {
   if (r.plan_status !== "READY" || !r.plan) throw new ApiError("NO_PLAN", "Make the rehearsal plan first.");
 
   const db = adminDb();
-  const startOfDay = new Date();
-  startOfDay.setUTCHours(0, 0, 0, 0);
-  const { count } = await db
-    .from("sessions")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", caller.id)
-    .gte("started_at", startOfDay.toISOString());
-  if ((count ?? 0) >= SESSIONS_PER_DAY) {
-    throw new ApiError("DAILY_LIMIT", `You can run ${SESSIONS_PER_DAY} rehearsals a day during the pilot.`, 429);
+  // Both limits count the sessions this person started, by the UTC day and the UTC calendar month.
+  const now = new Date();
+  const startOfDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const startOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const startedSince = (since: Date) =>
+    db.from("sessions").select("id", { count: "exact", head: true }).eq("user_id", caller.id).gte("started_at", since.toISOString());
+  const [today, month] = await Promise.all([startedSince(startOfDay), startedSince(startOfMonth)]);
+  // If a count cannot be read, refuse: never start a paid call without the check.
+  if (today.error || month.error) throw new Error(`session limits: ${(today.error ?? month.error)?.message}`);
+  if ((today.count ?? 0) >= SESSIONS_PER_DAY) {
+    throw new ApiError("DAILY_LIMIT", `You can run ${SESSIONS_PER_DAY} rehearsals a day during the pilot. Come back tomorrow.`, 429);
+  }
+  if ((month.count ?? 0) >= SESSIONS_PER_MONTH) {
+    throw new ApiError("MONTHLY_LIMIT", `You can run ${SESSIONS_PER_MONTH} rehearsals a month during the pilot. The count starts again next month.`, 429);
   }
 
   const session = must(

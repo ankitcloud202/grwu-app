@@ -60,6 +60,33 @@ branding/              Brand tokens and guide
 docs/DEPLOY.md         Step-by-step deploy guide
 ```
 
+## Built with the Amplify skill
+
+GRWU was built with the `aws-amplify` skill from the AWS Agent Toolkit, installed for Claude Code:
+
+```bash
+aws agent-toolkit add-skill --skill-name aws-amplify --agent claude-code
+aws agent-toolkit list-installed-skills
+```
+
+```json
+{
+    "skills": [
+        {
+            "agent": "Claude Code",
+            "name": "aws-amplify",
+            "path": "~/.claude/skills/aws-amplify/SKILL.md"
+        }
+    ]
+}
+```
+
+The skill guided the Amplify Gen 3 work in this repository: `amplify.jsonc`, the migrations with grants and row level security, the local stack, the IAM role for each environment, and the deploys.
+
+## Limits
+
+Each person can start 5 live rehearsals a day and 80 a month. A call ends after 30 minutes, or after 2 minutes with no speech. These limits keep the cost of the public URL predictable.
+
 ## Run it locally
 
 You need Node.js 22.12 or later, Docker, and AWS CLI v2.43 or later.

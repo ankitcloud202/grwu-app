@@ -367,7 +367,7 @@ flowchart TD
         <div class="chart"><pre class="mermaid">
 flowchart TD
   A(["User selects Start"]) --> B["Browser gets the microphone"]
-  B --> C["POST /api/rehearsals/id/sessions&lt;br&gt;checks session, owner, plan, daily limit"]
+  B --> C["POST /api/rehearsals/id/sessions&lt;br&gt;checks session, owner, plan, daily and monthly limits"]
   C --> D["Make Session row, status = LIVE"]
   D --> E["Write briefs/sessionId.json to S3&lt;br&gt;rehearsal and plan"]
   E --> F["Sign WebSocket URL&lt;br&gt;runtime session ID = Session ID"]
@@ -393,7 +393,8 @@ flowchart TD
         <thead><tr><th>Limit</th><th>Value</th><th>Where</th></tr></thead>
         <tbody>
           <tr><td>Maximum session length</td><td class="num">30 min</td><td>Agent environment <code>MAX_SESSION_SEC</code>.</td></tr>
-          <tr><td>Sessions for each user each day</td><td class="num">10</td><td><code>src/lib/server/sessions.ts</code>.</td></tr>
+          <tr><td>Sessions for each user each day</td><td class="num">5</td><td><code>src/lib/server/sessions.ts</code>.</td></tr>
+          <tr><td>Sessions for each user each calendar month</td><td class="num">80</td><td><code>src/lib/server/sessions.ts</code>.</td></tr>
           <tr><td>Idle time before the session stops</td><td class="num">2 min</td><td>Agent environment <code>IDLE_SEC</code>.</td></tr>
           <tr><td>Brief age before a call starts</td><td class="num">15 min</td><td>Agent environment <code>BRIEF_MAX_AGE_SEC</code>.</td></tr>
           <tr><td>Reply latency target, p90</td><td class="num">&lt; 1200 ms</td><td>Measure in the pilot.</td></tr>
@@ -574,7 +575,7 @@ flowchart LR
           <tr><td class="num">OI-02</td><td>One user in more than one team.</td><td>Not in the MVP. Add a team selector later.</td></tr>
           <tr><td class="num">OI-03</td><td>Owner leaves the company.</td><td>For the MVP, support staff move the owner role. Add "transfer ownership" later.</td></tr>
           <tr><td class="num">OI-04</td><td>Readiness score weights.</td><td>Keep the current weights. Change them after human review of 50 pilot sessions.</td></tr>
-          <tr><td class="num">OI-05</td><td>Sign-up abuse on a public URL. Email verification is off.</td><td>Keep the daily session limit. Turn on email verification or access control before a wide launch.</td></tr>
+          <tr><td class="num">OI-05</td><td>Sign-up abuse on a public URL. Email verification is off.</td><td>Keep the daily and monthly session limits. Turn on email verification or access control before a wide launch.</td></tr>
           <tr><td class="num">OI-06</td><td>"Delete my data" button.</td><td>Add a route that deletes the user, the S3 files, and the rows. Postgres deletes the rows when the user is deleted.</td></tr>
           <tr><td class="num">OI-07</td><td>A session that stays LIVE when the agent stops before it writes the transcript.</td><td>Mark LIVE sessions older than 1 hour as FAILED when the user opens the dashboard.</td></tr>
         </tbody>
