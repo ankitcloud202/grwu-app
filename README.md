@@ -48,16 +48,23 @@ The audio goes straight from the browser to AgentCore, so it never passes throug
 ## Repository
 
 ```
-amplify.jsonc          Amplify Gen 3 app: build, sign-in settings
-migrations/            Postgres schema, grants and RLS policies
-src/app/               Next.js pages and API routes (src/app/api)
-src/lib/server/        Server-only code: auth, database, S3, Claude, AgentCore URL signing
-src/lib/backend.ts     Browser client for the Amplify Gen 3 backend
-ai-backend/            Voice agent (Python, uv) for AgentCore Runtime
-infra/agent/           CDK app: AgentCore runtime and the S3 bucket
-infra/amplify-role.sh  Least-privilege IAM role for each Amplify environment
-branding/              Brand tokens and guide
-docs/DEPLOY.md         Step-by-step deploy guide
+amplify.jsonc            Amplify Gen 3 app: build commands and sign-in settings
+migrations/              Postgres schema, grants and row level security policies
+src/
+  app/                   Next.js pages, and the API routes in app/api
+  app/error.tsx          Error page for anything a page did not handle (also not-found.tsx, global-error.tsx)
+  components/            UI, one folder for each area: auth, dashboard, rehearsal, feedback, team, landing
+  lib/server/            Server-only code: auth, database, S3, Claude, AgentCore URL signing
+  lib/backend.ts         Browser client for the Amplify Gen 3 backend
+  lib/data.ts            Browser helpers: api() for the app's routes, row types
+  proxy.ts               Route protection: signed-out visitors go to the sign-in page
+ai-backend/              Voice agent (Python, uv) for AgentCore Runtime
+infra/agent/             CDK app: the AgentCore runtime and the S3 bucket
+infra/amplify-role.sh    Least-privilege IAM role for each Amplify environment
+branding/                Brand tokens (tokens.css) and the brand guide
+docs/DEPLOY.md           Step-by-step deploy guide
+docs/architecture/       Architecture documents (open the HTML files in a browser)
+docs/ARTICLE.md          The story behind the project
 ```
 
 ## Built with the Amplify skill
@@ -91,23 +98,101 @@ Each person can start 5 live rehearsals a day and 80 a month. A call ends after 
 
 ## Run it locally
 
-You need Node.js 22.12 or later, Docker, and AWS CLI v2.43 or later.
+You can run GRWU on your own machine with no AWS account. Sign-up, teams, invites and shared rehearsals all work. The three AI steps (plan, live rehearsal, feedback) need AWS: see [Run the AI steps](#run-the-ai-steps).
+
+### What you need
+
+| Tool | Version | Why |
+|---|---|---|
+| [Node.js](https://nodejs.org) | 22.12 or later | Runs the Next.js app |
+| [Docker](https://www.docker.com/products/docker-desktop/) | Any recent version, started | Runs the local Postgres, sign-in and Data API |
+| [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) | 2.43 or later | Gives the `aws amplifygen3` command. No AWS credentials are needed for the local stack. |
+
+Check the CLI: `aws amplifygen3 help` must print help text. If it prints "invalid choice", update the AWS CLI.
+
+### Steps
 
 ```bash
+git clone https://github.com/ankitcloud202/grwu-app.git
+cd grwu-app
 npm install
 aws amplifygen3 local run
 ```
 
-This command starts a local Postgres, sign-in and the Data API in Docker. It applies `migrations/` and starts the app on http://localhost:3000. You can sign up, set up a team and send invites with no AWS resources. Plans, live rehearsals and feedback need the deployed agent and bucket (see [docs/DEPLOY.md](docs/DEPLOY.md)).
+The last command does these things, and stays in the foreground:
+
+1. It pulls the local backend image and starts Postgres, sign-in and the Data API in Docker.
+2. It applies the two files in `migrations/`.
+3. It starts the app and prints its address: http://localhost:3000, or the next free port.
+
+The first run prints three `no_api_grant` warnings for `teams`, `memberships` and `invites`. These are correct: only server code reads those tables.
+
+### Sign up on your machine
+
+1. Open the app address and select **Get started**.
+2. Enter a name, any email address and a password of 8 characters or more.
+3. Open the local mail catcher at http://localhost:8025 and select the link in the "Verify your email" message. No real email is sent.
+4. Give your team a name. You are now on the dashboard.
+
+To try the team features, open a private window, make an invite link on the **Team** page, and sign up a second person with it.
+
+### Run the AI steps
+
+Plans, live rehearsals and feedback call Amazon Bedrock and AgentCore, so they need the agent and the bucket from [docs/DEPLOY.md](docs/DEPLOY.md), step 1. Then:
+
+1. Copy `.env.example` to `.env.local` and fill in the two values from the CDK stack outputs.
+2. Set AWS credentials that can read the bucket, call Claude on Bedrock and sign the AgentCore URL: `export AWS_PROFILE=<profile> AWS_REGION=us-east-1`.
+3. Run `aws amplifygen3 local run` again.
+
+Without these, the app still runs. It shows "The voice agent is not deployed yet." when you start a live rehearsal.
+
+### Stop and reset
+
+- **Stop:** press Ctrl+C, then run `aws amplifygen3 local stop`. Your local data is kept.
+- **Start from empty:** `aws amplifygen3 local destroy` deletes the local database.
+
+### If something goes wrong
+
+| What you see | What to do |
+|---|---|
+| `aws: error: argument command: Invalid choice` for `amplifygen3` | Update the AWS CLI to 2.43 or later. |
+| "Cannot connect to the Docker daemon" | Start Docker Desktop, wait until it is running, then run the command again. |
+| "Another next dev server is already running" | A dev server from an earlier run is still open. Stop it, then run `aws amplifygen3 local run` again. |
+| The app opens on port 3002, not 3000 | Another program uses port 3000. Use the address that the command prints. |
+| No verification email | It is in the local mail catcher, http://localhost:8025, not in your real inbox. |
+| "Sign in again to continue." | Your session ended. Sign in again. |
+
+## Environment variables
+
+| Name | Set by | Needed for |
+|---|---|---|
+| `AMPLIFY_BACKEND_URL` | Amplify Gen 3, and `local run` | Everything. You never set it by hand. |
+| `AMPLIFY_BACKEND_PUBLISHABLE_KEY` | Amplify Gen 3, and `local run` | Everything. Safe in browser code: row level security applies. |
+| `BUCKET_NAME` | The Amplify S3 integration, or `.env.local` | Decks, session briefs, transcripts |
+| `AGENT_RUNTIME_ARN` | `aws amplifygen3 var set`, or `.env.local` | Live rehearsals |
+| `GRWU_AI_REGION` | Optional. Default `us-east-1` | Where Claude, Nova Sonic and AgentCore run |
+
+There are no secrets in this repository and none in the browser. Server code gets its AWS permissions from the IAM role of the Amplify environment.
+
+## Error handling
+
+- **API routes.** Every route in `src/app/api` runs inside `handle()` (`src/lib/server/http.ts`). An expected problem is an `ApiError` with a stable code, a message written for the person, and the right HTTP status, for example `DAILY_LIMIT` with 429. Anything else is logged on the server and the person gets one generic line, so no internal detail leaks.
+- **Browser calls.** `api()` (`src/lib/data.ts`) turns a failed call into that message, and has its own lines for "no connection" and "this is taking longer than usual". Each screen shows the message next to the action that failed.
+- **Slow AI work.** A plan or a score can take longer than one web request. The server saves a status (`PLANNING`, `ANALYZING`), and the page polls it. If the work fails, the status becomes `FAILED` and the page offers "Re-plan" or "Run again". A session that never finishes is closed after a time limit, so no page waits for ever.
+- **Claude.** A refusal, an answer cut off at the token limit, and text that is not valid JSON each give a clear error (`src/lib/server/claude.ts`).
+- **Live call.** The room handles a refused microphone, a dropped connection and an error from the agent, and says what to do next.
+- **Everything else.** `src/app/error.tsx` catches what a page did not handle, `global-error.tsx` covers the root layout, and `not-found.tsx` is the 404 page.
 
 ## Deploy
 
-See [docs/DEPLOY.md](docs/DEPLOY.md).
+See [docs/DEPLOY.md](docs/DEPLOY.md). It covers the voice agent (AWS CDK), the IAM role, the Amplify app, costs and clean-up.
 
 ## Checks
 
 ```bash
-npm run typecheck
-npm run lint
-npm run build
+npm run typecheck    # TypeScript
+npm run lint         # ESLint
+npm run build        # production build
 ```
+
+There are no automated tests yet. The flows were checked by hand against the local stack: API calls for each rule (who may read, share and practise), row level security through the Data API, and the screens at desktop and phone width.

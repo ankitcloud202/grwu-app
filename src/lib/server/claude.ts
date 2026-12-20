@@ -58,7 +58,15 @@ async function claudeJsonWith<T>(model: string, opts: JsonOpts): Promise<T> {
   if (response.stop_reason === "refusal") {
     throw new ClaudeRefusalError(response.stop_details?.category ?? null);
   }
+  // Cut off at max_tokens: the JSON is incomplete. Say so, instead of a parse error later.
+  if (response.stop_reason === "max_tokens") {
+    throw new Error(`Claude's answer was cut off at ${opts.maxTokens ?? 16000} tokens`);
+  }
   const text = response.content.find((b) => b.type === "text");
   if (!text || text.type !== "text") throw new Error("Claude returned no text");
-  return JSON.parse(text.text) as T;
+  try {
+    return JSON.parse(text.text) as T;
+  } catch {
+    throw new Error("Claude returned text that is not valid JSON");
+  }
 }

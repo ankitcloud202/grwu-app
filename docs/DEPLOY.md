@@ -89,8 +89,8 @@ aws amplifygen3 app edit --git . --git-branch main
 ## Costs and limits
 
 - Each user can start 5 live rehearsals a day and 80 a month (`src/lib/server/sessions.ts`). One live call can be 30 minutes long at most, and it ends after 2 minutes with no speech (`infra/agent/lib/agent-stack.ts`).
-- Every URL is public. Anyone can sign up, and Bedrock usage is billed to the account. Turn on email verification (`requireEmailVerification` in `amplify.jsonc`) or access control before you share a URL widely.
-- The deployed backend sends at most 100 auth emails a day per account and Region (password reset only, while email verification is off).
+- Every URL is public. Anyone can sign up, and Bedrock usage is billed to the account. Email verification is on (`requireEmailVerification` in `amplify.jsonc`), and each person has a daily and a monthly limit. Add access control if you want a private URL.
+- The deployed backend sends at most 100 auth emails a day per account and Region (sign-up verification and password reset). Past that, no email goes out until the next UTC day.
 
 ## Run it locally
 

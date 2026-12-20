@@ -11,6 +11,8 @@ import local from "./feedback.module.css";
 
 
 const POLL_MS = 4000;
+/* After this many failed reads in a row, say so instead of waiting in silence. */
+const MAX_FAILED_READS = 3;
 
 export function FeedbackView() {
   const { id } = useParams<{ id: string }>();
@@ -18,6 +20,7 @@ export function FeedbackView() {
   const [fb, setFb] = useState<Feedback | null>(null);
   const [error, setError] = useState<string>();
   const [sharing, setSharing] = useState(false);
+  const [shareError, setShareError] = useState<string>();
 
   const load = useCallback(async () => {
     const db = backend();
@@ -30,8 +33,11 @@ export function FeedbackView() {
     const f = rows<Feedback | null>(await db.from("feedback").select(FEEDBACK_COLS).eq("session_id", id).maybeSingle());
     if (f) setFb(f);
     // Still LIVE: the scoring has not started (the live page may have closed early). Start it;
-    // the call is safe to repeat.
-    if (!f && s.status === "LIVE") await api(`/api/sessions/${id}/finish`, { method: "POST" }).catch(() => undefined);
+    // the call is safe to repeat. While ANALYZING the same call only checks for a run that
+    // will never finish, and closes it. A failure here is not shown: the next poll tries again.
+    if (!f && s.status !== "DONE" && s.status !== "FAILED") {
+      await api(`/api/sessions/${id}/finish`, { method: "POST" }).catch(() => undefined);
+    }
     return !!f || s.status === "FAILED";
   }, [id]);
 
@@ -39,8 +45,20 @@ export function FeedbackView() {
   useEffect(() => {
     let stop = false;
     let timer: number | undefined;
+    let failed = 0;
     const tick = async () => {
-      const done = await load().catch(() => false);
+      let done = false;
+      try {
+        done = await load();
+        failed = 0;
+      } catch {
+        // One failed read is normal on a weak connection: keep trying, then tell the person.
+        failed += 1;
+        if (failed >= MAX_FAILED_READS && !stop) {
+          setError("We cannot load this result. Check your connection, then refresh the page.");
+          return;
+        }
+      }
       if (!done && !stop) timer = window.setTimeout(tick, POLL_MS);
     };
     tick();
@@ -53,15 +71,24 @@ export function FeedbackView() {
   async function toggleShare() {
     if (!fb) return;
     setSharing(true);
-    // RLS allows the owner of this row to change shared_with_owner and nothing else.
-    const { data } = await backend()
-      .from("feedback")
-      .update({ shared_with_owner: !fb.sharedWithOwner })
-      .eq("id", fb.id)
-      .select(FEEDBACK_COLS)
-      .maybeSingle();
-    if (data) setFb(data as Feedback);
-    setSharing(false);
+    setShareError(undefined);
+    try {
+      // RLS allows the owner of this row to change shared_with_owner and nothing else.
+      const data = rows<Feedback | null>(
+        await backend()
+          .from("feedback")
+          .update({ shared_with_owner: !fb.sharedWithOwner })
+          .eq("id", fb.id)
+          .select(FEEDBACK_COLS)
+          .maybeSingle(),
+      );
+      if (!data) throw new Error("no row");
+      setFb(data);
+    } catch {
+      setShareError("We could not change sharing. Try again.");
+    } finally {
+      setSharing(false);
+    }
   }
 
   if (error) return <p className={styles.error}>{error}</p>;
@@ -125,6 +152,11 @@ export function FeedbackView() {
               {fb.sharedWithOwner ? "Shared with owner" : "Share with owner"}
             </button>
           </div>
+          {shareError && (
+            <p className={styles.error} role="alert" style={{ marginTop: 12 }}>
+              {shareError}
+            </p>
+          )}
         </div>
       </div>
 

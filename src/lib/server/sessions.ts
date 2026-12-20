@@ -12,6 +12,13 @@ import { countFillers, countWords } from "@/lib/coach";
 /* Pilot limits for each person. They also cap what one account can spend on Bedrock. */
 const SESSIONS_PER_DAY = 5;
 const SESSIONS_PER_MONTH = 80;
+/*
+  A call lasts 30 minutes at most (MAX_SESSION_SEC on the agent), and scoring takes about a
+  minute. A session still open long after that will never finish: the browser closed before the
+  call started, or the scoring was cut off. It is marked FAILED so the page can say so.
+*/
+const STALE_LIVE_MS = 45 * 60 * 1000;
+const STALE_ANALYZING_MS = 60 * 60 * 1000;
 
 type SessionRow = {
   id: string;
@@ -185,11 +192,18 @@ export async function finishSession(caller: Caller, sessionId: string) {
     "session",
   ) as SessionRow | null;
   if (!session || session.user_id !== caller.id) throw new ApiError("NOT_FOUND", "Session not found.", 404);
+  const age = Date.now() - new Date(session.started_at).getTime();
+  const giveUp = async (from: "LIVE" | "ANALYZING") => {
+    // Only if it is still in that state: a result that arrives at this moment wins.
+    must(await db.from("sessions").update({ status: "FAILED" }).eq("id", sessionId).eq("status", from).select("id"), "close stale session");
+    return { status: "FAILED" };
+  };
+  if (session.status === "ANALYZING" && age > STALE_ANALYZING_MS) return giveUp("ANALYZING");
   if (session.status !== "LIVE") return { status: session.status };
 
   const key = `transcripts/${sessionId}.json`;
   const transcript = await readJson<Transcript>(key);
-  if (!transcript) return { status: "LIVE", waiting: true };
+  if (!transcript) return age > STALE_LIVE_MS ? giveUp("LIVE") : { status: "LIVE", waiting: true };
 
   // Claim the work. Two calls at the same time: only one sees the LIVE row change.
   const claimed = must(

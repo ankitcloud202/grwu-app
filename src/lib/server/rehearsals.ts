@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { Caller } from "./auth";
 import { adminDb, must } from "./db";
 import { ApiError } from "./http";
-import { claudeJson } from "./claude";
+import { claudeJson, ClaudeRefusalError } from "./claude";
 import { deckText } from "./deck-text";
 import { deckUploadUrl, readBytes } from "./s3";
 import { ensureMembership } from "./team";
@@ -307,6 +307,13 @@ export async function intakeRehearsal(_caller: Caller, input: Record<string, unk
     schema: INTAKE_SCHEMA,
     effort: "low",
     maxTokens: 3000,
+  }).catch((err: unknown) => {
+    // The person sees a line they can act on; the cause goes to the log.
+    console.error("intake failed", err);
+    if (err instanceof ClaudeRefusalError) {
+      throw new ApiError("INTAKE_REFUSED", "We cannot prepare a rehearsal from that description. Describe the meeting in a different way.");
+    }
+    throw new ApiError("INTAKE_FAILED", "We could not read that just now. Try again in a moment.", 502);
   });
 
   const questions = finish ? [] : cleanQuestions(intake.questions ?? []);
