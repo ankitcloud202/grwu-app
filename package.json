@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "node --experimental-strip-types --experimental-test-module-mocks --conditions=react-server --import ./tests/setup.mjs --test \"tests/*.test.ts\""
   },
   "dependencies": {

@@ -195,7 +195,7 @@ See [docs/DEPLOY.md](docs/DEPLOY.md). It covers the voice agent (AWS CDK), the I
 
 ```bash
 npm test             # 65 tests, about a second, no AWS and no Docker
-npm run typecheck    # TypeScript
+npm run typecheck    # TypeScript (makes Next.js's route types first)
 npm run lint         # ESLint
 npm run build        # production build
 ```
