@@ -325,8 +325,8 @@ export function Faq() {
 
 /* ---------- Final call to action + footer ---------- */
 
-/* The stage: the closing call to action. A dark field, a stage glow on the horizon, the parrot
-   coming up from the bottom edge, and two of the audience's questions floating beside it. */
+/* The stage: the closing call to action. A dark field, a stage glow on the horizon, and two of
+   the audience's questions floating under the buttons. The parrot now lives in the footer. */
 export function FinalCta() {
   return (
     <section className={`${styles.section} ${styles.white} ${styles.ctaSection}`} aria-labelledby="cta-title">
@@ -364,29 +364,82 @@ export function FinalCta() {
           <span className={`${styles.ctaWhisper} ${styles.ctaWhisperRight}`} aria-hidden="true">
             <b className={styles.ctaWhisperPink}>CFO</b>And if churn doubles?
           </span>
-          <ParrotPeek className={styles.ctaBird} />
         </div>
       </div>
     </section>
   );
 }
 
+const footerColumns = [
+  {
+    title: "Product",
+    links: [
+      { label: "How it works", href: "/#product" },
+      { label: "For teams", href: "/#teams" },
+      { label: "Pricing", href: "/#pricing" },
+    ],
+  },
+  {
+    title: "Get started",
+    links: [
+      { label: "Start a dry run", href: "/sign-up" },
+      { label: "Sign in", href: "/sign-in" },
+    ],
+  },
+  {
+    title: "Company",
+    links: [
+      { label: "Terms", href: "/terms" },
+      { label: "Privacy", href: "/privacy" },
+      { label: "Help", href: "mailto:help@grwu.app" },
+    ],
+  },
+];
+
+/*
+  The footer: the brand and the links on a pale sky, then a quiet scene that the page fades
+  into. The parrot looks out from behind a Sky Blue hill, above the clouds. The scene is
+  decoration only (aria-hidden); it is drawn with CSS and the same vector bird as the logo.
+*/
 export function Footer() {
   return (
     <footer className={styles.footer}>
-      <div className={`${styles.wrap} ${styles.footerRow}`}>
-        <Link className={styles.footerLogo} href="/" aria-label="GRWU home">
-          <LogoMark variant="onLight" />
-          GRWU
-        </Link>
-        <nav className={styles.footerLinks} aria-label="Footer">
-          <Link href="/#product">Product</Link>
-          <Link href="/#teams">For teams</Link>
-          <Link href="/#pricing">Pricing</Link>
-          <Link href="/terms">Terms</Link>
-          <Link href="/privacy">Privacy</Link>
+      <div className={`${styles.wrap} ${styles.footerTop}`}>
+        <div className={styles.footerBrand}>
+          <Link className={styles.footerLogo} href="/" aria-label="GRWU home">
+            <LogoMark variant="onLight" />
+            GRWU
+          </Link>
+          <p className={styles.footerTagline}>Rehearse the room before you walk into it.</p>
+        </div>
+        <nav className={styles.footerCols} aria-label="Footer">
+          {footerColumns.map((col) => (
+            <div key={col.title} className={styles.footerCol}>
+              <h2>{col.title}</h2>
+              <ul>
+                {col.links.map((l) => (
+                  <li key={l.label}>
+                    {l.href.startsWith("mailto:") ? <a href={l.href}>{l.label}</a> : <Link href={l.href}>{l.label}</Link>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </nav>
-        <span className={styles.mutedMono}>© 2026 GRWU</span>
+      </div>
+      <div className={`${styles.wrap} ${styles.footerMeta}`}>
+        <span>Get ready with us.</span>
+        <span>© 2026 GRWU</span>
+      </div>
+
+      <div className={styles.scene} aria-hidden="true">
+        <div className={styles.sceneGlow} />
+        <span className={`${styles.sceneCloud} ${styles.sceneCloudFar}`} />
+        <ParrotPeek className={styles.sceneBird} outlined />
+        <div className={styles.sceneHill} />
+        <span className={`${styles.sceneCloud} ${styles.sceneCloudLeft}`} />
+        <span className={`${styles.sceneCloud} ${styles.sceneCloudRight}`} />
+        <span className={`${styles.sceneCloud} ${styles.sceneCloudLow}`} />
       </div>
     </footer>
   );
