@@ -923,13 +923,13 @@
 }
 
 /*
-  The scene under the footer text. Back to front: a soft dawn glow, a far cloud, the parrot,
-  the hill it looks over, and the near clouds that the hill rises out of. The meta row sits
+  The scene under the footer text. Back to front: a soft dawn glow, a far cloud, the parrot
+  at the bottom edge, and the near clouds around it. The meta row sits
   on the sky just above it, so the text and the picture read as one surface.
 */
 .scene {
   position: relative;
-  height: clamp(190px, 24vw, 300px);
+  height: clamp(130px, 16vw, 200px);
   overflow: hidden;
   pointer-events: none;
 }
@@ -937,14 +937,14 @@
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(30% 50% at 50% 50%, color-mix(in srgb, var(--grwu-pink-soft) 80%, transparent) 0%, transparent 70%),
-    radial-gradient(60% 70% at 50% 60%, color-mix(in srgb, var(--grwu-white) 80%, transparent) 0%, transparent 72%);
+    radial-gradient(30% 80% at 50% 100%, color-mix(in srgb, var(--grwu-pink-soft) 80%, transparent) 0%, transparent 70%),
+    radial-gradient(60% 90% at 50% 100%, color-mix(in srgb, var(--grwu-white) 80%, transparent) 0%, transparent 72%);
 }
 /* The parrot: ParrotPeek's drawing, held up instead of looping. Its eyes still look around. */
 .sceneBird {
   position: absolute;
   left: 50%;
-  bottom: calc(50% - 14px);
+  bottom: -2px;
   width: clamp(112px, 14vw, 176px);
   transform: translateX(-50%);
   filter: drop-shadow(0 8px 18px color-mix(in srgb, var(--grwu-sky) 30%, transparent));
@@ -956,67 +956,7 @@
 @keyframes scene-rise {
   from { transform: translateY(60%); }
 }
-/*
-  The land is three ridges, each the top of a large ellipse. The two far ones are pale and sit
-  to the sides, so the scene has depth; the near one, in the centre, is the hill the parrot
-  looks over. Tone goes from light at the back to Sky Blue at the front, like haze.
-*/
-.sceneRidge,
-.sceneHill {
-  position: absolute;
-  border-radius: 50%;
-  transform: translateX(-50%);
-}
-.sceneRidge {
-  aspect-ratio: 2.6;
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--grwu-white) 70%, transparent);
-}
-.sceneRidgeLeft {
-  left: 18%;
-  top: 58%;
-  width: clamp(420px, 62%, 860px);
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--grwu-sky) 16%, var(--grwu-white)) 0%, color-mix(in srgb, var(--grwu-sky) 30%, var(--grwu-white)) 40%);
-}
-.sceneRidgeRight {
-  left: 84%;
-  top: 64%;
-  width: clamp(460px, 70%, 940px);
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--grwu-sky) 26%, var(--grwu-white)) 0%, color-mix(in srgb, var(--grwu-sky) 44%, var(--grwu-white)) 40%);
-}
-/* The near hill: a lit crest that deepens to Sky Blue, with the brand's fine ribbed-glass lines. */
-.sceneHill {
-  left: 50%;
-  top: 50%;
-  width: clamp(500px, 66%, 900px);
-  aspect-ratio: 2;
-  overflow: hidden;
-  background:
-    radial-gradient(16% 7% at 50% 0%, color-mix(in srgb, var(--grwu-ink) 16%, transparent) 0%, transparent 100%),
-    linear-gradient(
-      to bottom,
-      color-mix(in srgb, var(--grwu-sky) 50%, var(--grwu-white)) 0%,
-      color-mix(in srgb, var(--grwu-sky) 78%, var(--grwu-white)) 16%,
-      var(--grwu-sky) 44%
-    );
-  box-shadow:
-    inset 0 1.5px 0 color-mix(in srgb, var(--grwu-white) 85%, transparent),
-    inset 0 22px 34px -16px color-mix(in srgb, var(--grwu-white) 50%, transparent),
-    0 -14px 50px color-mix(in srgb, var(--grwu-sky) 16%, transparent);
-}
-.sceneHill::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--grwu-white) 16%, transparent) 0 1px,
-    transparent 1px 4px,
-    color-mix(in srgb, var(--grwu-ink) 5%, transparent) 4px 5px,
-    transparent 5px 11px
-  );
-  mask-image: linear-gradient(to bottom, black 0%, transparent 38%);
-}
-/* Clouds: soft White shapes. The near ones overlap the hill, so it rises out of them. */
+/* Clouds: soft White shapes at the sides, so the parrot sits among them. */
 .sceneCloud {
   position: absolute;
   border-radius: 50%;
@@ -1045,12 +985,13 @@
   height: 50%;
   animation: scene-drift 38s ease-in-out infinite alternate-reverse;
 }
-/* A low bank across the whole width: the hill and the page end in cloud. */
+/* A thin low bank across the whole width: the page ends in cloud. */
 .sceneCloudLow {
   left: -5%;
-  bottom: -24%;
+  bottom: -30%;
   width: 110%;
-  height: 40%;
+  height: 38%;
+  opacity: 0.8;
 }
 @keyframes scene-drift {
   to { transform: translateX(4%); }
