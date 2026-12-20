@@ -81,6 +81,8 @@ aws agent-toolkit list-installed-skills
 }
 ```
 
+![Terminal output of aws agent-toolkit list-installed-skills, showing the aws-amplify skill installed for Claude Code](docs/amplify-skill.png)
+
 The skill guided the Amplify Gen 3 work in this repository: `amplify.jsonc`, the migrations with grants and row level security, the local stack, the IAM role for each environment, and the deploys.
 
 ## Limits

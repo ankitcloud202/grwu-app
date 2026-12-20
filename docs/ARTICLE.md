@@ -16,6 +16,8 @@ The web app runs on **AWS Amplify Gen 3**: Next.js 16, sign-in, a managed Postgr
 
 I built it with the **Amplify skill from the AWS Agent Toolkit** installed in Claude Code. The skill knew the Gen 3 CLI, the migration rules and the RLS patterns, so I spent my time on the product instead of on reading reference pages.
 
+![The aws-amplify skill installed for Claude Code, shown by aws agent-toolkit list-installed-skills](amplify-skill.png)
+
 ## The aha moment
 
 My first version kept access rules inside Lambda functions. Every read went through code I had to write, test and secure. When I moved to Amplify Gen 3, I put the rules in the database instead. Each table's migration grants access, turns on row level security and adds a policy: a signed-in user reads only rows where `user_id` is their own ID. The browser then reads its own rehearsals, sessions and feedback directly through the Data API, with no API code in between.
