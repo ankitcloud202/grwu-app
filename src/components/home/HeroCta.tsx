@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { ArrowRight } from "@phosphor-icons/react";
 import { SpecularButton } from "@/components/brand/SpecularButton";
+import { useProfile } from "@/components/auth/UserMenu";
 import styles from "@/app/page.module.css";
 
 /*
@@ -13,6 +14,8 @@ import styles from "@/app/page.module.css";
 */
 export function HeroCta() {
   const swap = useRef<HTMLSpanElement>(null);
+  // A signed-in user starts a new rehearsal; a visitor signs up first.
+  const signedIn = !!useProfile();
 
   useEffect(() => {
     const el = swap.current;
@@ -30,7 +33,7 @@ export function HeroCta() {
 
   return (
     <SpecularButton
-      href="/sign-up"
+      href={signedIn ? "/rehearsals/new" : "/sign-up"}
       size="md"
       radius={999}
       tint="var(--grwu-ink)"

@@ -3,12 +3,14 @@ import { Question } from "@phosphor-icons/react/ssr";
 import { LogoMark } from "@/components/brand/Logo";
 import { AuthSwitch } from "@/components/auth/AuthSwitch";
 import { AuthVisual } from "@/components/auth/AuthVisual";
+import { SignedInRedirect } from "@/components/auth/SignedInRedirect";
 import styles from "./auth.module.css";
 
 /* Split layout for sign-in and sign-up: white form column on the left, animated brand panel on the right. */
 export default function AuthLayout({ children }: LayoutProps<"/">) {
   return (
     <div className={styles.shell}>
+      <SignedInRedirect />
       <div className={styles.formSide}>
         <header className={styles.top}>
           <Link className={styles.logo} href="/" aria-label="GRWU home">

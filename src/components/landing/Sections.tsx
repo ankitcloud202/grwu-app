@@ -10,6 +10,7 @@ import {
   ShareNetwork,
 } from "@phosphor-icons/react/ssr";
 import { LogoMark } from "@/components/brand/Logo";
+import { AuthLink } from "@/components/home/AuthLink";
 import { LiquidGlass } from "@/components/brand/LiquidGlass";
 import { ParrotPeek } from "@/components/brand/ParrotPeek";
 import { Reveal } from "@/components/home/Reveal";
@@ -263,9 +264,9 @@ export function Pricing() {
                 </li>
               ))}
             </ul>
-            <Link className={styles.primary} href="/sign-up">
+            <AuthLink className={styles.primary} href="/sign-up" signedInHref="/team">
               Start your team <ArrowRight size={16} weight="bold" aria-hidden="true" />
-            </Link>
+            </AuthLink>
             <p className={styles.priceNote}>Paid plans come after the pilot. We will tell you before anything changes.</p>
           </div>
         </Reveal>
@@ -338,14 +339,24 @@ export function FinalCta() {
           </h2>
           <p className={styles.ctaLead}>A live AI audience for the board review, the renewal call and the pitch. Rehearse, get scored, walk in ready.</p>
           <div className={styles.ctaActions}>
-            <Link className={styles.ctaLight} href="/sign-up">
+            <AuthLink className={styles.ctaLight} href="/sign-up" signedInHref="/rehearsals/new">
               <span className={styles.dot} />
               Start a dry run
-            </Link>
-            <Link className={styles.ctaGlass} href="/sign-in">
+            </AuthLink>
+            <AuthLink
+              className={styles.ctaGlass}
+              href="/sign-in"
+              signedInHref="/dashboard"
+              signedInChildren={
+                <>
+                  <LiquidGlass bezel={14} strength={24} />
+                  Open dashboard
+                </>
+              }
+            >
               <LiquidGlass bezel={14} strength={24} />
               Sign in
-            </Link>
+            </AuthLink>
           </div>
           <span className={`${styles.ctaWhisper} ${styles.ctaWhisperLeft}`} aria-hidden="true">
             <b>Chair</b>What is the ask, in one line?
