@@ -7,6 +7,9 @@ import { claudeJson, ClaudeRefusalError } from "./claude";
 import { deckText } from "./deck-text";
 import { deckUploadUrl, readBytes } from "./s3";
 import { ensureMembership } from "./team";
+import { cleanQuestions, type IntakeQuestion } from "@/lib/intake-form";
+
+export type { IntakeQuestion };
 import { MAX_PANEL, pickVoice, VOICE_IDS, VOICES, type PanelMember, type VoiceId } from "@/lib/panel";
 
 export type Plan = {
@@ -127,8 +130,6 @@ export async function createRehearsal(caller: Caller, input: Record<string, unkn
   show it and ask for slides or notes when none are attached.
 */
 export const MAX_ROUNDS = 2;
-const MAX_QUESTIONS = 3;
-const MAX_OPTIONS = 5;
 
 const BRIEF_PROPS = {
   title: { type: "string", description: "A short meeting title, under 60 characters, for example 'Q3 board review'." },
@@ -224,45 +225,7 @@ type Brief = {
   keyMessages: string[];
 };
 
-export type IntakeQuestion = {
-  id: string;
-  prompt: string;
-  kind: "single" | "multi" | "text";
-  options: string[];
-  allowOther: boolean;
-  placeholder: string;
-};
-
 type Intake = { ready: boolean; intro: string; questions: IntakeQuestion[]; brief: Brief };
-
-/* The page has its own "type your answer" row and Skip button, so drop Claude's catch-alls. */
-const CATCH_ALL = /^(other|something else|not sure|none|n\/a|i don'?t know)\b/i;
-
-/* Keeps Claude's form inside the limits the page is built for. */
-function cleanQuestions(questions: IntakeQuestion[]): IntakeQuestion[] {
-  const seen = new Set<string>();
-  return questions
-    .filter((q) => q && ["single", "multi", "text"].includes(q.kind) && text(q.prompt, 140))
-    .slice(0, MAX_QUESTIONS)
-    .map((q, n) => {
-      let id = text(q.id, 40).replace(/[^\w-]/g, "") || `q${n + 1}`;
-      if (seen.has(id)) id = `${id}_${n + 1}`;
-      seen.add(id);
-      const options = q.kind === "text"
-        ? []
-        : [...new Set((q.options ?? []).map((o) => text(o, 80)).filter((o) => o && !CATCH_ALL.test(o)))].slice(0, MAX_OPTIONS);
-      // A choice question with no options becomes a text question.
-      const kind = q.kind !== "text" && options.length === 0 ? "text" : q.kind;
-      return {
-        id,
-        prompt: text(q.prompt, 140),
-        kind,
-        options,
-        allowOther: kind !== "text" && q.allowOther !== false,
-        placeholder: text(q.placeholder, 80),
-      };
-    });
-}
 
 type Answer = { prompt: string; answer: string };
 

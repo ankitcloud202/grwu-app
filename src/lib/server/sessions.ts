@@ -7,11 +7,9 @@ import { env } from "./env";
 import { presignedAgentUrl, URL_TTL_SECONDS } from "./agent";
 import { ownRehearsal, type Plan } from "./rehearsals";
 import { readJson, writeJson } from "./s3";
-import { countFillers, countWords } from "@/lib/coach";
+import { deliveryMetrics } from "@/lib/coach";
+import { limitReached, periodStarts } from "@/lib/limits";
 
-/* Pilot limits for each person. They also cap what one account can spend on Bedrock. */
-const SESSIONS_PER_DAY = 5;
-const SESSIONS_PER_MONTH = 80;
 /*
   A call lasts 30 minutes at most (MAX_SESSION_SEC on the agent), and scoring takes about a
   minute. A session still open long after that will never finish: the browser closed before the
@@ -53,20 +51,14 @@ export async function startSession(caller: Caller, rehearsalId: string) {
 
   const db = adminDb();
   // Both limits count the sessions this person started, by the UTC day and the UTC calendar month.
-  const now = new Date();
-  const startOfDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-  const startOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const { day, month } = periodStarts(new Date());
   const startedSince = (since: Date) =>
     db.from("sessions").select("id", { count: "exact", head: true }).eq("user_id", caller.id).gte("started_at", since.toISOString());
-  const [today, month] = await Promise.all([startedSince(startOfDay), startedSince(startOfMonth)]);
+  const [today, thisMonth] = await Promise.all([startedSince(day), startedSince(month)]);
   // If a count cannot be read, refuse: never start a paid call without the check.
-  if (today.error || month.error) throw new Error(`session limits: ${(today.error ?? month.error)?.message}`);
-  if ((today.count ?? 0) >= SESSIONS_PER_DAY) {
-    throw new ApiError("DAILY_LIMIT", `You can run ${SESSIONS_PER_DAY} rehearsals a day during the pilot. Come back tomorrow.`, 429);
-  }
-  if ((month.count ?? 0) >= SESSIONS_PER_MONTH) {
-    throw new ApiError("MONTHLY_LIMIT", `You can run ${SESSIONS_PER_MONTH} rehearsals a month during the pilot. The count starts again next month.`, 429);
-  }
+  if (today.error || thisMonth.error) throw new Error(`session limits: ${(today.error ?? thisMonth.error)?.message}`);
+  const hit = limitReached(today.count ?? 0, thisMonth.count ?? 0);
+  if (hit) throw new ApiError(hit.code, hit.message, 429);
 
   const session = must(
     await db
@@ -94,23 +86,6 @@ export async function startSession(caller: Caller, rehearsalId: string) {
 }
 
 /* ---------- Feedback: Claude scores the transcript against the user's brief ---------- */
-
-/* Pace and fillers we can measure from the transcript; Claude does the judgement parts. */
-function deliveryMetrics(t: Transcript) {
-  const userTurns = t.turns.filter((x) => x.role === "user");
-  const words = userTurns.reduce((n, x) => n + countWords(x.text), 0);
-  const speakingSec = userTurns.reduce((n, x) => n + Math.max(0, x.endSec - x.startSec), 0);
-  const minutes = Math.max(speakingSec / 60, 1 / 60);
-  const fillers = userTurns.reduce((n, x) => n + countFillers(x.text), 0);
-  const longestTurnSec = userTurns.reduce((m, x) => Math.max(m, x.endSec - x.startSec), 0);
-  return {
-    wordsPerMinute: Math.round(words / minutes),
-    fillersPerMinute: Math.round((fillers / minutes) * 10) / 10,
-    userSpeakingSec: Math.round(speakingSec),
-    talkShare: t.durationSec ? Math.round((speakingSec / t.durationSec) * 100) : 0,
-    longestTurnSec: Math.round(longestTurnSec),
-  };
-}
 
 type Judgement = {
   readiness: number;

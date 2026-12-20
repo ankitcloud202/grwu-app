@@ -20,9 +20,11 @@ I built it with the **Amplify skill from the AWS Agent Toolkit** installed in Cl
 
 ## The aha moment
 
-My first version kept access rules inside Lambda functions. Every read went through code I had to write, test and secure. When I moved to Amplify Gen 3, I put the rules in the database instead. Each table's migration grants access, turns on row level security and adds a policy: a signed-in user reads only rows where `user_id` is their own ID. The browser then reads its own rehearsals, sessions and feedback directly through the Data API, with no API code in between.
+My first version of GRWU ran on Amplify Gen 2. To develop there, I ran a sandbox, and the sandbox deployed real resources to my AWS account. It cost money while I worked, and it used up service quotas on the account. Each change also meant a wait: in my experience, a deploy of a mid-size Gen 2 app took 7 to 8 minutes.
 
-The surprise was how much code this removed. One policy line replaced a whole layer of handlers, and the rule now holds for every query, including the ones I have not written yet. Tables that only the server should change, such as teams and invites, simply get no browser grants at all. I tested both sides: my own rows return 200, and anything else returns 403.
+On Amplify Gen 3, the backend runs on my laptop. One command, `aws amplifygen3 local run`, starts Postgres, sign-in and the Data API in Docker. It needs no AWS account, costs nothing and touches no quota. I built and tested sign-up, teams, invites and every access rule this way before I deployed anything.
+
+Then the deploys surprised me too. My production deploys of GRWU finish in under a minute: the last twelve took between 35 and 55 seconds each, including one that applied a database migration. A fix that used to cost a coffee break now costs less time than writing the commit message. That changed how I work: I ship small changes often, because trying an idea in production is no longer expensive.
 
 The second aha was about audio. The server signs a short-lived WebSocket URL, and the browser streams audio straight to AgentCore. The voice never passes through the web servers, so the web tier stays small and the conversation stays fast.
 
@@ -30,11 +32,11 @@ The second aha was about audio. The server signs a short-lived WebSocket URL, an
 
 **Decide what your build type-checks.** My first production deploy on Amplify failed with "Cannot find module 'aws-cdk-lib'". The root `tsconfig.json` included the CDK app in `infra/`, whose packages are not installed in the web build. It worked on my laptop only because I had installed them locally. The fix was one line: exclude `infra/` and `ai-backend/` from the app's type check. If your repo holds more than one project, check this before the first deploy, and run the exact build command Amplify runs (`npx @aws-amplifygen3/adapter-nextjs`) with a clean install.
 
-A second, smaller tip: run `aws amplifygen3 local run` early. It starts Postgres, sign-in and the Data API in Docker, so I could test sign-up, teams, invites and every RLS policy before I spent anything on AWS.
+A second, smaller tip: write your access rules as row level security policies in the migration, next to the table, and test them on the local stack as two different users. I checked that a person's own rows come back and a teammate's rows come back empty before the first deploy.
 
 ## What I learned
 
-- **Put security where it cannot be skipped.** Rules in the database protect every query. Rules in handlers protect only the handlers you remember to write.
+- **Put security where it cannot be skipped.** A rule in the database protects every query, whichever code sends it. The routes that still need a role check, such as teams and invites, each check the caller first.
 - **Keep the slow work off the request path.** Plans and feedback can take longer than a web request. The app saves a status, does the work, and the page polls until it is ready.
 - **Least privilege per environment.** Each Amplify environment gets its own IAM role that can touch only its bucket paths, Claude and its own agent runtime.
 - **Share the brief, not the scores.** A team can practise for the same meeting: one person shares a rehearsal, and each colleague gets a private copy. The team sees how many people have practised, and nobody's score is exposed. People rehearse more when they know that nobody is watching the result.

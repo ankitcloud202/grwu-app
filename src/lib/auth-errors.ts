@@ -31,8 +31,13 @@ export function authErrorMessage(error: AuthError | unknown): string {
   }
 }
 
-/** Only allow redirects to paths inside this site. */
+/**
+ * Only allow redirects to paths inside this site. A path starts with one "/". Browsers read a
+ * backslash as a slash, so "/\\evil.example" would leave the site: any backslash is refused,
+ * and so is any control character (a tab or a line break inside the address is ignored by browsers).
+ */
 export function safeNext(raw: string | null, fallback = "/dashboard") {
   if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return fallback;
+  if (/[\\\u0000-\u001f]/.test(raw)) return fallback;
   return raw;
 }

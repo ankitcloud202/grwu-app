@@ -57,11 +57,13 @@ src/
   lib/server/            Server-only code: auth, database, S3, Claude, AgentCore URL signing
   lib/backend.ts         Browser client for the Amplify Gen 3 backend
   lib/data.ts            Browser helpers: api() for the app's routes, row types
+  lib/limits.ts          Rehearsal limits for each person (plain functions, tested)
   proxy.ts               Route protection: signed-out visitors go to the sign-in page
 ai-backend/              Voice agent (Python, uv) for AgentCore Runtime
 infra/agent/             CDK app: the AgentCore runtime and the S3 bucket
 infra/amplify-role.sh    Least-privilege IAM role for each Amplify environment
 branding/                Brand tokens (tokens.css) and the brand guide
+tests/                   Tests on Node's own test runner: `npm test`
 docs/DEPLOY.md           Step-by-step deploy guide
 docs/architecture/       Architecture documents (open the HTML files in a browser)
 docs/ARTICLE.md          The story behind the project
@@ -190,9 +192,26 @@ See [docs/DEPLOY.md](docs/DEPLOY.md). It covers the voice agent (AWS CDK), the I
 ## Checks
 
 ```bash
+npm test             # 65 tests, about a second, no AWS and no Docker
 npm run typecheck    # TypeScript
 npm run lint         # ESLint
 npm run build        # production build
 ```
 
-There are no automated tests yet. The flows were checked by hand against the local stack: API calls for each rule (who may read, share and practise), row level security through the Data API, and the screens at desktop and phone width.
+### What the tests cover
+
+The tests run on Node's own test runner (`tests/`), so they add no packages. They need Node.js 22.12 or later.
+
+| File | What it proves |
+|---|---|
+| `repo-rules.test.ts` | Every table has row level security. Team tables have no browser grants. The browser can change one column only. Every API route uses `handle()` and checks the signed-in user. |
+| `proxy.test.ts` | Signed-out visitors are sent to sign in and come back to the same page. API calls get a 401, not a redirect. With no backend address, the app treats everyone as signed out. |
+| `http.test.ts` | An expected problem keeps its code, message and status. An unexpected error is logged, and its details never reach the browser. |
+| `auth-errors.test.ts` | After sign-in, nobody is sent to another site (open redirect). Error messages are calm and leak nothing. |
+| `limits.test.ts` | 5 rehearsals a day and 80 a month, counted by the UTC day and month. |
+| `intake-form.test.ts` | The form Claude asks stays inside the limits the page is built for, whatever the model sends. |
+| `deck-text.test.ts` | PowerPoint, Word, text and Markdown files are read correctly. A long file is shortened. A wrong or broken file is refused. |
+| `coach.test.ts` | Pace, filler words and talk share are measured from the user's turns only, with no division by zero. |
+| `panel.test.ts` | Each person in the room gets a different voice. |
+
+The tests do not call AWS, so they do not cover Claude's answers, the live voice call or the database itself. Those flows were checked by hand against the local stack: API calls for each rule (who may read, share and practise), row level security through the Data API, and the screens at desktop and phone width.

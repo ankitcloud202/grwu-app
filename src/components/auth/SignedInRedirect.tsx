@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { safeNext } from "@/lib/auth-errors";
 import { currentUser } from "@/lib/backend";
 
 const AUTH_PAGES = ["/sign-in", "/sign-up", "/forgot-password"];
@@ -19,9 +20,8 @@ export function SignedInRedirect() {
     currentUser()
       .then((user) => {
         if (!user) return;
-        const next = params.get("next") ?? "";
         // Only a path on this site: never an outside address.
-        window.location.replace(next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard");
+        window.location.replace(safeNext(params.get("next")));
       })
       .catch(() => undefined);
   }, []);
