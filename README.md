@@ -4,6 +4,8 @@
 
 **Live app:** https://grwu-app.amplify.app
 
+[![CI](https://github.com/ankitcloud202/grwu-app/actions/workflows/ci.yml/badge.svg)](https://github.com/ankitcloud202/grwu-app/actions/workflows/ci.yml)
+
 GRWU (said "grew") is a voice AI rehearsal app for teams. Before a board review, a renewal call or a client dry run, you rehearse it out loud with a live AI audience that pushes back. Then you get a readiness score and the three fixes that matter most.
 
 ## Who it is for
@@ -215,3 +217,9 @@ The tests run on Node's own test runner (`tests/`), so they add no packages. The
 | `panel.test.ts` | Each person in the room gets a different voice. |
 
 The tests do not call AWS, so they do not cover Claude's answers, the live voice call or the database itself. Those flows were checked by hand against the local stack: API calls for each rule (who may read, share and practise), row level security through the Data API, and the screens at desktop and phone width.
+
+Every push to `main` runs these four checks on GitHub Actions (`.github/workflows/ci.yml`).
+
+## Licence
+
+[MIT](LICENSE). `src/components/stageshow/` is third-party code under its own licence: see `src/components/stageshow/LICENSE`.
