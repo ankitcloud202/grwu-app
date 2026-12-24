@@ -143,7 +143,7 @@ export function IntakeQuestions({ questions, onSubmit, onSkipAll }: Props) {
         next();
       }}
       onKeyDown={onKeyDown}
-      aria-label="Claude's questions"
+      aria-label="A few questions"
     >
       {count > 1 && (
         <div className={local.qSteps} aria-hidden="true">

@@ -121,7 +121,7 @@ export function FeedbackView() {
         <div className={local.waiting}>
           <div className={local.bars} aria-hidden="true"><i /><i /><i /><i /></div>
           <h1 className={styles.title}>Scoring your <em>rehearsal</em>…</h1>
-          <p className={styles.lead}>Claude is reading your transcript. This takes about a minute.</p>
+          <p className={styles.lead}>We are reading your transcript. This takes about a minute.</p>
         </div>
       </div>
     );

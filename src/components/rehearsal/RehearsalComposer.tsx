@@ -308,7 +308,7 @@ export function RehearsalComposer({ greeting }: { greeting?: ReactNode }) {
       setSaved(true);
     }
     const id = createdId.current;
-    setStep("Claude is preparing your audience");
+    setStep("We are preparing your audience");
     try {
       // The plan can take close to a minute. If this call is cut off, the plan still saves and
       // the rehearsal page waits for it.

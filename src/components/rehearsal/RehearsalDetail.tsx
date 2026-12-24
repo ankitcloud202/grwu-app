@@ -159,7 +159,7 @@ export function RehearsalDetail() {
         </p>
       )}
       {r.planStatus === "FAILED" && <p className={styles.error}>The plan could not be made. Select Re-plan to try again.</p>}
-      {r.planStatus === "PLANNING" && <p className={styles.notice}>Claude is preparing your audience…</p>}
+      {r.planStatus === "PLANNING" && <p className={styles.notice}>We are preparing your audience…</p>}
       {r.planStatus === "DRAFT" && <p className={styles.notice}>Your audience is not ready yet. Select Re-plan to prepare it.</p>}
 
       {ready && plan && (

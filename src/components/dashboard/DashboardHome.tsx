@@ -121,7 +121,7 @@ export async function DashboardHome() {
           {rehearsals.length === 0 ? (
             <div className={styles.empty}>
               <b>No rehearsals yet.</b>
-              <span className={styles.muted}>Add your next big meeting. Claude builds the audience from your brief and deck.</span>
+              <span className={styles.muted}>Add your next big meeting. We build the audience from your brief and deck.</span>
               <Link className={styles.primaryBtn} href="/rehearsals/new">
                 Prepare a rehearsal
               </Link>
