@@ -1,0 +1,69 @@
+/*
+  Shared look of the landing page. Every section composes from these classes.
+  Headlines and large figures: Newsreader 300. Everything else: Geist.
+*/
+.page {
+  /* next/font gives Newsreader a generated family name (fonts.ts), so point the brand token at it here. */
+  --grwu-font-display: var(--font-newsreader), Georgia, "Times New Roman", serif;
+  --m: clamp(1.25rem, 3vw, 2.75rem);              /* the one side margin */
+  --gap: clamp(6rem, 11vw, 10.5rem);              /* space above and below a section */
+  --nav-h: 4.5rem;
+  --size-small: 0.9375rem;
+  --size-lead: clamp(1.1875rem, 1.05rem + 0.5vw, 1.4375rem);
+  --size-head: clamp(2.25rem, 1.4rem + 2.4vw, 3.75rem);
+  --soft: color-mix(in srgb, var(--grwu-white) 78%, var(--grwu-ink)); /* secondary text on Ink */
+  --dim: color-mix(in srgb, var(--grwu-white) 12%, var(--grwu-ink));  /* raised surface on Ink */
+  --out: cubic-bezier(0.22, 1, 0.36, 1);
+  position: relative;
+  background: var(--grwu-white);
+  color: var(--grwu-ink);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+/* Resets with no specificity, so any class wins over them. */
+:where(.page) :where(h1, h2, h3, p, ul, ol, dl, dd, figure, blockquote) { margin: 0; }
+:where(.page) :where(ul, ol) { padding: 0; list-style: none; }
+:where(.page) :where(button) { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: inherit; cursor: pointer; }
+.page :focus-visible { outline: 3px solid var(--grwu-sky); outline-offset: 3px; }
+
+.dark { background: var(--grwu-ink); color: var(--grwu-white); }
+.light { background: var(--grwu-white); color: var(--grwu-ink); }
+.pad { padding-inline: var(--m); }
+
+.h1,
+.h2 { font-family: var(--grwu-font-display); font-weight: 300; letter-spacing: -0.045em; line-height: 0.98; text-wrap: balance; }
+.h1 { font-size: clamp(2.1rem, 6.7vw, 7.5rem); }
+.h2 { font-size: var(--size-head); }
+.h3 { font-family: var(--grwu-font-display); font-weight: 400; font-size: 1.5rem; letter-spacing: -0.02em; line-height: 1.15; }
+/* A section that is complete in one window under the bar: content in the middle, taller only if it must be. */
+.screen { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; min-height: min(100svh, 68rem); padding-block: calc(var(--nav-h) + 2.5rem) 3.5rem; }
+.lead { font-size: var(--size-lead); line-height: 1.42; max-width: 34rem; text-wrap: pretty; }
+/* Large figures: scores and the price. The padding keeps the glyphs inside their line box. */
+.figure { font-family: var(--grwu-font-display); font-weight: 300; font-variant-numeric: lining-nums tabular-nums; letter-spacing: -0.07em; line-height: 0.74; padding-block: 0.13em 0.05em; }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  min-height: 3.25rem;
+  padding: 0 1.6rem;
+  border-radius: var(--grwu-radius-pill);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: transform 0.16s var(--out), background-color 0.2s, color 0.2s;
+}
+.btn:active { transform: scale(0.97); }
+@media (hover: hover) { .btn:hover { transform: translateY(-2px); } }
+.btnWhite { composes: btn; background: var(--grwu-white); color: var(--grwu-ink); }
+.btnInk { composes: btn; background: var(--grwu-ink); color: var(--grwu-white); }
+.btnQuiet { composes: btn; background: color-mix(in srgb, var(--grwu-white) 16%, var(--grwu-ink)); color: var(--grwu-white); }
+
+@media (max-width: 820px) {
+  .page { --nav-h: 4rem; }
+  .screen { min-height: 0; padding-block: 5.5rem; }
+  .h1 { font-size: min(8.9vw, 4.5rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn { transition: none; }
+}

@@ -45,6 +45,9 @@
   --grwu-font-sans: "Geist", "Inter", "Helvetica Neue", Arial, sans-serif;
   --grwu-font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
+  /* Landing page headlines and large figures only (weight 300) */
+  --grwu-font-display: "Newsreader", Georgia, "Times New Roman", serif;
+
   /* Type scale (1.25 ratio, 16px base) */
   --grwu-text-xs: 0.75rem;    /* 12 labels, mono */
   --grwu-text-sm: 0.875rem;   /* 14 captions */

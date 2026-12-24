@@ -1,0 +1,39 @@
+/* A normal section with the whole room in view; it is tall and sticky only when the motion can run. */
+.surface { position: relative; background: var(--grwu-ink); color: var(--grwu-white); overflow: clip; }
+.stage { position: relative; display: flex; align-items: flex-end; min-height: 100svh; }
+/* 100lvh: on a phone the room also fills the strip under the stage when the address bar goes away. */
+.shot,
+.scrim { position: absolute; inset: 0 0 auto; height: 100lvh; min-height: 100%; }
+.shot { transform-origin: 52% 48%; }
+.cover { object-fit: cover; }
+.scrim {
+  background:
+    linear-gradient(to top, var(--grwu-ink) 3%, transparent 60%),
+    linear-gradient(to bottom, color-mix(in srgb, var(--grwu-ink) 72%, transparent), transparent 24%);
+  pointer-events: none;
+}
+.copy {
+  position: relative;
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 25rem);
+  gap: 3rem;
+  align-items: end;
+  padding-top: calc(var(--nav-h) + 1.5rem);
+  padding-bottom: clamp(2rem, 4vw, 3.5rem);
+}
+.copy h2 span { display: block; }
+.act { margin-top: 1.75rem; }
+
+@media (max-width: 820px) {
+  .copy { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  .copy h2 { font-size: min(12vw, 4.5rem); }
+}
+/* In a low window the words lie over the bright sky. */
+@media (max-height: 499px) {
+  .scrim { background: linear-gradient(to top, var(--grwu-ink) 3%, color-mix(in srgb, var(--grwu-ink) 68%, transparent) 60%); }
+}
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) and (min-height: 500px) {
+  .surface { height: 170svh; }
+  .stage { position: sticky; top: 0; height: 100svh; min-height: 0; }
+}

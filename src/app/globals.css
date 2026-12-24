@@ -18,8 +18,11 @@ html,
 body {
   margin: 0;
   max-width: 100vw;
-  overflow-x: hidden;
 }
+/* "clip" on the body, not "hidden": hidden would make the body its own scroll container and
+   break every position: sticky inside it (the landing page's pinned scenes). */
+html { overflow-x: hidden; }
+body { overflow-x: clip; }
 
 body {
   background: var(--grwu-ink);
@@ -50,6 +53,3 @@ a {
   white-space: nowrap;
   border: 0;
 }
-
-/* Landing motion gate: set before first paint by the home page, removed by GSAP (HeroMotion). */
-html.motion-pending [data-anim] { visibility: hidden; }

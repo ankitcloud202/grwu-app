@@ -1,0 +1,14 @@
+.questions { position: relative; }
+.list { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(2.5rem, 3.6vw, 4rem) calc(2 * var(--m)); /* the same middle line as Privacy and Pricing */ }
+.list > div { max-width: 36rem; }
+/* The first place in the grid belongs to the heading. */
+.list > div:first-child { grid-column: 2; }
+.title { position: absolute; max-width: calc(50% - 2 * var(--m)); }
+.list > div > dt { font-size: 1.5rem; text-wrap: balance; }
+.list > div > dd { margin-top: 0.5rem; font-size: 1.0625rem; line-height: 1.5; text-wrap: pretty; color: color-mix(in srgb, var(--grwu-ink) 82%, var(--grwu-white)); }
+
+@media (max-width: 680px) {
+  .list { grid-template-columns: minmax(0, 1fr); gap: 2.25rem; }
+  .list > div:first-child { grid-column: 1; }
+  .questions .title { position: static; max-width: none; margin-bottom: 2.5rem; }
+}

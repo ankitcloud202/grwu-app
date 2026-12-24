@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { LogoMark } from "@/components/brand/Logo";
-import { Footer } from "@/components/landing/Sections";
+import { LandingBrand } from "@/components/landing/LandingBrand";
+import { LandingFooter } from "@/components/landing/LandingFooter";
 import styles from "./legal.module.css";
 
 type LegalPageProps = {
@@ -18,10 +18,7 @@ export function LegalPage({ eyebrow, title, lead, updated, children }: LegalPage
     <main className={styles.page}>
       <div className={styles.rail}>
         <div className={styles.top}>
-          <Link className={styles.brand} href="/" aria-label="GRWU home">
-            <LogoMark variant="onLight" animated={false} />
-            GRWU
-          </Link>
+          <LandingBrand />
           <Link className={styles.back} href="/">
             Back to home
           </Link>
@@ -39,7 +36,7 @@ export function LegalPage({ eyebrow, title, lead, updated, children }: LegalPage
           {children}
         </article>
       </div>
-      <Footer />
+      <LandingFooter />
     </main>
   );
 }

@@ -222,4 +222,4 @@ Every push to `main` runs these four checks on GitHub Actions (`.github/workflow
 
 ## Licence
 
-[MIT](LICENSE). `src/components/stageshow/` is third-party code under its own licence: see `src/components/stageshow/LICENSE`.
+[MIT](LICENSE).

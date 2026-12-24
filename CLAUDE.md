@@ -33,6 +33,14 @@ GRWU ("Get Ready With Us", said "grew") is a voice AI rehearsal product for team
 - IAM: environments run in `full` role-permissions mode with the least-privilege role from `infra/amplify-role.sh`.
 - Signed-in pages use `src/components/app/AppShell.tsx` and `app.module.css`.
 
+## Landing page
+
+- `src/app/page.tsx` + `src/components/landing/`. One story: the night before the meeting. `Descent` pins the hero and flies the camera into the laptop in the photo; the product (`Film`) is already on that screen, grows to full size and plays four scenes; `Toughness`, `Privacy`, `Pricing` and `Questions` follow; `Surface` comes back out into the same room at sunrise. The only faces are the three small generated portraits in the film's room scene (`public/landing/people/`).
+- Motion: GSAP + ScrollTrigger from `src/components/motion/gsap.ts`, Lenis smooth scrolling from `SmoothScroll.tsx` (`scrollToTarget` for scripted scrolls). The pinned section uses `position: sticky`, not ScrollTrigger `pin`. The dive is scrubbed by the scroll; the film is not: `Descent` moves the playhead of `filmTimeline(root, tl)` in real time from one `FILM_SCENES` rest to the next when the visitor reaches a scene. With reduced motion, or in a window under 500px high, nothing pins: the scenes stack in their final state.
+- `LandingNav` shows a clock that runs with the scroll. A section sets it with `data-at` (minutes since Wednesday 00:00) and picks the bar's look with `data-tone` (`photo`, `night`, `day`).
+- The audience's questions are recordings (Amazon Polly) in `public/landing/voice/`; `voices.ts` holds each clip's loudness curve and word times, so waveforms need no Web Audio. Play them with `useVoice`. What the page shows must match the product: at most three audience members, three difficulty levels, one share switch (score only), no stored audio.
+- Shared look: `theme.module.css` (margins, type steps, buttons). Photos in `public/landing/` were made with Stability image models on Amazon Bedrock.
+
 ## Branding
 
 The brand lives in `branding/`. Read `branding/BRAND.md` before any UI work.
@@ -44,10 +52,10 @@ The brand lives in `branding/`. Read `branding/BRAND.md` before any UI work.
 - Contrast: body text is White on Ink, or Ink on White or Mist. Sky Blue and Hot Pink are for large text, icons and fills only.
 - Shapes: pill buttons and nav, 18px card radius (`--grwu-radius-md`), 10px inner panels (`--grwu-radius-sm`).
 - Glass surfaces are liquid glass: put `<LiquidGlass />` (`src/components/brand/LiquidGlass.tsx`) as the first child, and give the parent `position: relative; z-index: 0;` and a border-radius. Do not hand-roll `backdrop-filter` glass. Chromium gets edge refraction; Safari and Firefox fall back to blur automatically. Never put `isolation`, `filter`, `opacity < 1` or `mix-blend-mode` on an ancestor of a glass surface: it breaks the backdrop.
-- Headlines: Geist 300 with one word in 500 for emphasis.
+- Headlines: Geist 300 with one word in 500 for emphasis. The landing page alone uses Newsreader 300 (`--grwu-font-display`) for headlines and large figures, with no emphasised word.
 - Voice: a calm coach, never a judge. Short sentences. Name real moments ("board review", "renewal call").
 - The logo mark is the parrot mascot in `src/components/brand/Logo.tsx` (`LogoMark`, animated: the beak talks, the body hops; pass `animated={false}` for a still mark). Reuse it; do not redraw it. `src/app/icon.svg` is the same drawing with token values inlined; change both together. Master image: `branding/mascot/grwu-parrot.png`.
-- `branding/hero.html` is the reference design for the landing hero.
+- `branding/hero.html` is the first hero design, kept for reference. The landing page no longer follows it.
 
 ## Icons
 
@@ -58,7 +66,6 @@ Use Phosphor Icons only: `@phosphor-icons/react` (https://phosphoricons.com). Do
 - Sizes: 16 in buttons and inline UI, 20 in nav and list rows, 24+ for empty states.
 - Icons inherit `currentColor`. Set color through CSS tokens, not the `color` prop with a hex value.
 - Decorative icons get `aria-hidden="true"`. Icon-only buttons need an `aria-label`.
-- Illustrations are not icons. The landing feature list and use-case cards use isometric pencil-sketch scenes in `src/components/landing/FeatureArt.tsx` (true 30° isometric, Ink outline and hard Ink shadow, white tops, hatched Mist sides, a light turbulence wobble on the lines, Sky Blue for the one part that matters). New illustrations follow that style; colours come from the `--iso-*` variables in `landing.module.css`.
 
 ## Styling
 

@@ -25,13 +25,6 @@
   padding-inline: clamp(20px, 4vw, 40px);
   border-bottom: 1px solid var(--rail-line);
 }
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
 .back {
   font-size: var(--grwu-text-sm);
   font-weight: 500;

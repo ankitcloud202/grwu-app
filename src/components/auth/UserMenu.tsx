@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { backend, currentUser } from "@/lib/backend";
 import { SignOut, SquaresFour, X } from "@phosphor-icons/react";
@@ -33,14 +33,12 @@ type Props = {
   afterSignOut: string;
   /** Classes for the sign-out button, so it matches the bar it sits in. */
   signOutClassName?: string;
-  /** Extra content inside the sign-out button (for example a LiquidGlass layer). */
-  signOutBackdrop?: ReactNode;
   /** Hide the "Sign out" label on small screens and keep only the icon. */
   compactSignOut?: boolean;
 };
 
 /** Avatar with the user's initial (opens a profile dialog) and a sign-out button. */
-export function UserMenu({ profile, afterSignOut, signOutClassName, signOutBackdrop, compactSignOut }: Props) {
+export function UserMenu({ profile, afterSignOut, signOutClassName, compactSignOut }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
 
@@ -69,7 +67,6 @@ export function UserMenu({ profile, afterSignOut, signOutClassName, signOutBackd
         {initial(profile)}
       </button>
       <button type="button" className={signOutClassName} onClick={onSignOut} disabled={busy} aria-label="Sign out">
-        {signOutBackdrop}
         <SignOut size={16} aria-hidden="true" />
         <span className={compactSignOut ? styles.labelSm : undefined}>Sign out</span>
       </button>
