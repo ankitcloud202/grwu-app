@@ -165,6 +165,34 @@
   min-width: 0;
 }
 .list > li:first-child { border-top: 0; }
+/* A list row that is one link: the whole row is the target, with a hover tint and a caret. */
+.list > li.linkItem { padding: 0; }
+.rowLink {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-width: 0;
+  margin-inline: -12px;
+  padding: 14px 12px;
+  border-radius: var(--grwu-radius-sm);
+  transition: background 0.15s;
+}
+.rowLink:hover { background: var(--grwu-mist); }
+.rowCaret {
+  flex: none;
+  color: var(--grwu-slate);
+  transition: transform 0.15s;
+}
+.rowLink:hover .rowCaret { transform: translateX(2px); color: var(--grwu-ink); }
+.rowLink .row { flex-wrap: nowrap; }
+/* A plain pill is Mist, the same as the hover tint: lift it so it stays visible. */
+.rowLink:hover .pill:not(.pillSky):not(.pillPink):not(.pillInk) { background: var(--grwu-white); }
+@media (prefers-reduced-motion: reduce) {
+  .rowLink,
+  .rowCaret { transition: none; }
+}
 .itemMain { display: grid; gap: 3px; min-width: 0; }
 .itemMain b { font-weight: 500; overflow-wrap: anywhere; }
 

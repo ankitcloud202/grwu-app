@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowsClockwise, Check, Microphone, UsersThree } from "@phosphor-icons/react";
+import { ArrowsClockwise, CaretRight, Check, Microphone, UsersThree } from "@phosphor-icons/react";
 import { backend, rows } from "@/lib/backend";
 import {
   api,
@@ -212,20 +212,26 @@ export function RehearsalDetail() {
             ) : (
               <ul className={styles.list}>
                 {sessions.map((s, i) => (
-                  <li key={s.id}>
-                    <span className={styles.itemMain}>
-                      <b>Run {sessions.length - i}</b>
-                      <span className={`${styles.small} ${styles.muted}`}>{fmt(s.startedAt)}</span>
-                    </span>
-                    {s.status === "DONE" ? (
-                      <Link className={`${styles.pill} ${(scores[s.id] ?? 0) >= 75 ? styles.pillSky : styles.pillPink}`} href={`/sessions/${s.id}`}>
-                        Ready {scores[s.id] ?? "–"}
-                      </Link>
-                    ) : (
-                      <Link className={styles.pill} href={`/sessions/${s.id}`}>
-                        {s.status === "ANALYZING" ? "Scoring…" : s.status === "LIVE" ? "Live" : "Failed"}
-                      </Link>
-                    )}
+                  <li key={s.id} className={styles.linkItem}>
+                    {/* The whole row opens the run, not only the score. */}
+                    <Link className={styles.rowLink} href={`/sessions/${s.id}`}>
+                      <span className={styles.itemMain}>
+                        <b>Run {sessions.length - i}</b>
+                        <span className={`${styles.small} ${styles.muted}`}>{fmt(s.startedAt)}</span>
+                      </span>
+                      <span className={styles.row}>
+                        {s.status === "DONE" ? (
+                          <span className={`${styles.pill} ${(scores[s.id] ?? 0) >= 75 ? styles.pillSky : styles.pillPink}`}>
+                            Ready {scores[s.id] ?? "–"}
+                          </span>
+                        ) : (
+                          <span className={styles.pill}>
+                            {s.status === "ANALYZING" ? "Scoring…" : s.status === "LIVE" ? "Live" : "Failed"}
+                          </span>
+                        )}
+                        <CaretRight size={16} aria-hidden="true" className={styles.rowCaret} />
+                      </span>
+                    </Link>
                   </li>
                 ))}
               </ul>
