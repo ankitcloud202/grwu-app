@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowsClockwise, CaretRight, Check, Microphone, UsersThree } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowsClockwise, CaretRight, Check, Microphone, UsersThree } from "@phosphor-icons/react";
 import { backend, rows } from "@/lib/backend";
 import {
   api,
@@ -114,8 +114,49 @@ export function RehearsalDetail() {
 
   const ready = r.planStatus === "READY" && plan;
 
+  // The person's runs. With runs, the card sits at the top, so they see them at once when they
+  // come back; before the first run it stays at the end, after the plan.
+  const runs = (
+    <section className={styles.card} aria-labelledby="runs-title">
+      <h2 id="runs-title" className={styles.h2}>Your runs</h2>
+      {sessions.length === 0 ? (
+        <p className={styles.muted} style={{ margin: 0 }}>No runs yet. Start your first rehearsal.</p>
+      ) : (
+        <ul className={styles.list}>
+          {sessions.map((s, i) => (
+            <li key={s.id} className={styles.linkItem}>
+              {/* The whole row opens the run, not only the score. */}
+              <Link className={styles.rowLink} href={`/sessions/${s.id}`}>
+                <span className={styles.itemMain}>
+                  <b>Run {sessions.length - i}</b>
+                  <span className={`${styles.small} ${styles.muted}`}>{fmt(s.startedAt)}</span>
+                </span>
+                <span className={styles.row}>
+                  {s.status === "DONE" ? (
+                    <span className={`${styles.pill} ${(scores[s.id] ?? 0) >= 75 ? styles.pillSky : styles.pillPink}`}>
+                      Ready {scores[s.id] ?? "–"}
+                    </span>
+                  ) : (
+                    <span className={styles.pill}>
+                      {s.status === "ANALYZING" ? "Scoring…" : s.status === "LIVE" ? "Live" : "Failed"}
+                    </span>
+                  )}
+                  <CaretRight size={16} aria-hidden="true" className={styles.rowCaret} />
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+
   return (
     <>
+      <Link className={styles.backLink} href="/dashboard">
+        <ArrowLeft size={16} aria-hidden="true" />
+        Back to dashboard
+      </Link>
       <div className={styles.head}>
         <div>
           <span className={styles.pill}>{TYPE_LABEL[r.type] ?? r.type}</span>
@@ -162,6 +203,8 @@ export function RehearsalDetail() {
       {r.planStatus === "PLANNING" && <p className={styles.notice}>We are preparing your audience…</p>}
       {r.planStatus === "DRAFT" && <p className={styles.notice}>Your audience is not ready yet. Select Re-plan to prepare it.</p>}
 
+      {ready && plan && sessions.length > 0 && <div style={{ marginBottom: 20 }}>{runs}</div>}
+
       {ready && plan && (
         <div className={styles.grid2}>
           <section className={styles.card} aria-labelledby="persona-title">
@@ -205,38 +248,7 @@ export function RehearsalDetail() {
             <p className={local.summary}>{plan.deckSummary}</p>
           </section>
 
-          <section className={styles.card} aria-labelledby="runs-title">
-            <h2 id="runs-title" className={styles.h2}>Your runs</h2>
-            {sessions.length === 0 ? (
-              <p className={styles.muted} style={{ margin: 0 }}>No runs yet. Start your first rehearsal.</p>
-            ) : (
-              <ul className={styles.list}>
-                {sessions.map((s, i) => (
-                  <li key={s.id} className={styles.linkItem}>
-                    {/* The whole row opens the run, not only the score. */}
-                    <Link className={styles.rowLink} href={`/sessions/${s.id}`}>
-                      <span className={styles.itemMain}>
-                        <b>Run {sessions.length - i}</b>
-                        <span className={`${styles.small} ${styles.muted}`}>{fmt(s.startedAt)}</span>
-                      </span>
-                      <span className={styles.row}>
-                        {s.status === "DONE" ? (
-                          <span className={`${styles.pill} ${(scores[s.id] ?? 0) >= 75 ? styles.pillSky : styles.pillPink}`}>
-                            Ready {scores[s.id] ?? "–"}
-                          </span>
-                        ) : (
-                          <span className={styles.pill}>
-                            {s.status === "ANALYZING" ? "Scoring…" : s.status === "LIVE" ? "Live" : "Failed"}
-                          </span>
-                        )}
-                        <CaretRight size={16} aria-hidden="true" className={styles.rowCaret} />
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+          {sessions.length === 0 && runs}
         </div>
       )}
     </>

@@ -129,8 +129,9 @@ export async function DashboardHome() {
           ) : (
             <ul className={styles.list}>
               {rehearsals.map((r) => (
-                <li key={r.id}>
-                  <Link href={`/rehearsals/${r.id}`} className={styles.itemMain}>
+                <li key={r.id} className={styles.stretchItem}>
+                  {/* The link covers the whole row; the microphone button sits above it. */}
+                  <Link href={`/rehearsals/${r.id}`} className={`${styles.itemMain} ${styles.stretchLink}`}>
                     <b>{r.title}</b>
                     <span className={`${styles.small} ${styles.muted}`}>
                       {TYPE_LABEL[r.type] ?? ""} · {r.audienceRole} · {fmtDate(r.createdAt)}
@@ -143,7 +144,7 @@ export async function DashboardHome() {
                       <span className={styles.pill}>{r.planStatus === "READY" ? "Not run yet" : "Preparing"}</span>
                     )}
                     {r.planStatus === "READY" && (
-                      <Link className={styles.ghostBtn} href={`/rehearsals/${r.id}/live`} aria-label={`Rehearse ${r.title}`}>
+                      <Link className={`${styles.ghostBtn} ${styles.aboveStretch}`} href={`/rehearsals/${r.id}/live`} aria-label={`Rehearse ${r.title}`}>
                         <Microphone size={18} aria-hidden="true" />
                       </Link>
                     )}

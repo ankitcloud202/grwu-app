@@ -188,10 +188,50 @@
 .rowLink:hover .rowCaret { transform: translateX(2px); color: var(--grwu-ink); }
 .rowLink .row { flex-wrap: nowrap; }
 /* A plain pill is Mist, the same as the hover tint: lift it so it stays visible. */
-.rowLink:hover .pill:not(.pillSky):not(.pillPink):not(.pillInk) { background: var(--grwu-white); }
+.rowLink:hover .pill:not(.pillSky):not(.pillPink):not(.pillInk),
+.stretchItem:hover .pill:not(.pillSky):not(.pillPink):not(.pillInk) { background: var(--grwu-white); }
+
+/*
+  A row with one main link and a second control (the dashboard's rehearsals: open, or rehearse).
+  The main link's ::after covers the whole row, so a click anywhere opens it. The second control
+  sits above that layer. A link cannot hold another link, so the row itself is not the link.
+*/
+.list > li.stretchItem {
+  position: relative;
+  margin-inline: -12px;
+  padding-inline: 12px;
+  border-radius: var(--grwu-radius-sm);
+  transition: background 0.15s;
+}
+.list > li.stretchItem:hover { background: var(--grwu-mist); }
+.stretchLink::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.aboveStretch {
+  position: relative;
+  z-index: 1;
+}
+
+/* "Back to ..." above a page title. */
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 18px;
+  font-size: var(--grwu-text-sm);
+  font-weight: 500;
+  color: var(--grwu-slate);
+  transition: color 0.15s;
+}
+.backLink:hover { color: var(--grwu-ink); }
 @media (prefers-reduced-motion: reduce) {
   .rowLink,
-  .rowCaret { transition: none; }
+  .rowCaret,
+  .list > li.stretchItem,
+  .backLink { transition: none; }
 }
 .itemMain { display: grid; gap: 3px; min-width: 0; }
 .itemMain b { font-weight: 500; overflow-wrap: anywhere; }
