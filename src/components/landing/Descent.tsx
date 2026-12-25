@@ -4,7 +4,7 @@ import { useRef, type CSSProperties } from "react";
 import Image from "next/image";
 import { AuthLink } from "@/components/home/AuthLink";
 import { gsap, MOTION_OK, ScrollTrigger, useGSAP } from "@/components/motion/gsap";
-import { scrollToTarget } from "@/components/motion/SmoothScroll";
+import { haltScroll, scrollToTarget } from "@/components/motion/SmoothScroll";
 import { Film, filmTimeline } from "./Film";
 import { FILM_SCENES } from "./FilmTimeline";
 import { RoomLights } from "./RoomLights";
@@ -15,14 +15,20 @@ import theme from "./theme.module.css";
   The first screen, and the way into the product: the camera goes from the boardroom door to the
   laptop on the table, and the laptop's screen (the film) grows until it is the visitor's own screen.
 
-  One sticky stage. The camera is scrubbed by the scroll. The film is not: each scene has a place to
-  rest in the scroll, one zone apart, and arriving plays it in real time. One gesture (a flick, a notch,
-  a swipe, a key) moves one scene, at once; when it is over the scroll glides to that scene's place.
-  Above the film (the dive) and below it the page scrolls freely.
+  One sticky stage. The camera follows the scroll, and one gesture (a flick, a notch, a swipe, a key)
+  is enough for the whole way: from there the page scrolls itself to the first scene (`fly`), and back up
+  the same way. The film does not follow the scroll: each scene has a place to rest in it, one zone apart,
+  and arriving plays it in real time. One gesture moves one scene, at once; when it is over the scroll
+  glides to that scene's place. Below the film the page scrolls freely.
 */
 const UNIT = 0.38; // one unit of the dive, in stage heights (--unit in the CSS)
 const DIVE = 4; // the camera move, in units
 const SCENES = FILM_SCENES.length; // --zone in the CSS is the scroll between the rests of two of them
+
+/* The way in and the way back out, in seconds for all of it. */
+const FLY_IN = 2.3;
+const FLY_OUT = 1.7;
+const flyEase = gsap.parseEase("sine.inOut");
 
 /* A gesture. Pixels, or zones for LONG; seconds for the rest. */
 const NUDGE = { wheel: 36, touch: 36, key: 16 }; // less than this is not meant (one notch is about 100, one arrow key 40)
@@ -256,6 +262,7 @@ export function Descent() {
 
         let gesture: Gesture | null = null;
         let finger = false;
+        let held = false; // the finger is ours, not the browser's
         let startY = 0;
         let glide: gsap.core.Tween | null = null;
         let byHand = false; // the last thing that moved the page was a gesture
@@ -280,6 +287,41 @@ export function Descent() {
               glide = null;
             },
           });
+        };
+
+        /* The page scrolls itself: to the first scene (1) or to the top (0). Only a gesture the other way turns it round. */
+        let flight: { to: 0 | 1; end: number } | null = null;
+        const flying = () => {
+          if (flight && performance.now() > flight.end) flight = null; // something else took the scroll
+          return flight;
+        };
+        const fly = (to: 0 | 1) => {
+          if (flying()?.to === to) return;
+          const y = here();
+          const goal = to ? rest(1) : 0;
+          if (Math.abs(goal - y) < 2) return;
+          stopGlide();
+          byHand = true;
+          if (!to) show(0, false);
+          const seconds = Math.max(0.6, (to ? FLY_IN : FLY_OUT) * Math.min(1, Math.abs(goal - y) / rest(1)));
+          const mine = { to, end: performance.now() + seconds * 1000 + 400 };
+          flight = mine;
+          scrollToTarget(top + goal, {
+            seconds,
+            ease: flyEase,
+            onDone: () => {
+              if (flight !== mine) return;
+              flight = null;
+              if (to) show(1, false);
+              // What is left of the gesture (a trackpad runs on for a while) has had its step.
+              if (gesture) Object.assign(gesture, { where: to ? "in" : "above", origin: to, anchor: here(), sum: 0, spent: true });
+            },
+          });
+        };
+        const land = () => {
+          if (!flight) return;
+          flight = null;
+          haltScroll();
         };
 
         const begin = (kind: Gesture["kind"], dir: number) => {
@@ -308,9 +350,16 @@ export function Descent() {
           const g = gesture;
           if (!g) return;
           const y = here();
+          const meant = Math.abs(g.sum) >= NUDGE[g.kind];
+          if (flying()) {
+            if (meant) fly(g.dir > 0 ? 1 : 0);
+            return;
+          }
           if (y < at.dive - 1) {
             g.where = "above";
-            return show(0, false);
+            if (meant && (!finger || held)) fly(g.dir > 0 ? 1 : 0);
+            else show(0, false);
+            return;
           }
           if (g.where !== "in") {
             if (g.where === "below" && y > at.release) {
@@ -333,6 +382,7 @@ export function Descent() {
           g.leave = wanted > SCENES && g.origin === SCENES;
           // A long one ends at the first or the last scene. Only a gesture that starts there goes out.
           const next = gsap.utils.clamp(g.origin > 1 ? 1 : 0, SCENES, wanted);
+          if (next === 0 && steps > 0 && (!finger || held)) return fly(0);
           show(next, false);
           // Not past the scene's own place: what is left of the glide would run out of the film.
           if (next > 0 && !g.leave && !finger && (g.spent || steps > 0) && g.dir * (y - rest(next)) > 1) scrollToTarget(top + rest(next));
@@ -344,7 +394,9 @@ export function Descent() {
             if (!g || finger) return;
             if (g.kind !== "wheel") gesture = null;
             const y = here();
-            if (y < at.dive - 1 || y >= at.end - 1) return;
+            if (flying() || y >= at.end - 1) return;
+            // Let go on the way: it goes on by itself.
+            if (y < at.dive - 1) return void (y > 2 && g.dir && fly(g.dir > 0 ? 1 : 0));
             if (g.leave) glideTo(at.end);
             else if (g.where === "below") return;
             else if (scene > 0) glideTo(rest(scene));
@@ -376,8 +428,25 @@ export function Descent() {
           follow();
           quiet.restart(true);
         };
+        /*
+          On the way in, and back out of the first scene, the finger only says which way: the browser must not
+          scroll as well. It has to be told at the first move. Down at the very top stays the browser's (reload).
+        */
+        let startX = 0;
+        const hold = (e: TouchEvent) => {
+          if (e.touches.length > 1 || !e.cancelable) return;
+          if (!held) {
+            const dy = startY - e.touches[0].clientY;
+            const y = here();
+            if (!dy || Math.abs(startX - e.touches[0].clientX) > Math.abs(dy)) return;
+            held = !!flying() || (dy > 0 ? y < at.dive - 1 : y > 2 && y < at.first + 3 && scene < 2);
+          }
+          if (held) e.preventDefault();
+        };
         const onTouchStart = (e: TouchEvent) => {
           finger = true;
+          held = false;
+          startX = e.touches[0].clientX;
           if (glide) scrollToTarget(window.scrollY + 0.5); // hold still under the finger
           begin("touch", 0);
           startY = e.touches[0].clientY;
@@ -397,15 +466,26 @@ export function Descent() {
           const dir = SCROLL_KEYS.get(e.key);
           if (!dir || e.metaKey || e.ctrlKey || e.altKey) {
             stopGlide();
+            if (e.key === "Home" || e.key === "End") land();
             gesture = null;
             return;
           }
-          if (!e.repeat || gesture?.kind !== "key") begin("key", e.key === " " && e.shiftKey ? -1 : dir);
+          const way = e.key === " " && e.shiftKey ? -1 : dir;
+          const y = here();
+          const onControl = (e.target as Element).closest?.("input, textarea, select") || (e.key === " " && (e.target as Element).closest?.("button, a"));
+          if (!onControl && (flying() || (way > 0 ? y < at.dive - 1 : y > 2 && y < at.first + 3 && scene < 2))) {
+            e.preventDefault();
+            gesture = null;
+            return fly(way > 0 ? 1 : 0);
+          }
+          if (!e.repeat || gesture?.kind !== "key") begin("key", way);
           quiet.restart(true);
         };
         // A link, a button or the scrollbar: from here on the scroll is not a gesture.
         const onPointer = (e: PointerEvent) => {
           if (e.pointerType === "touch") return;
+          if (flying() && stage.contains(e.target as Node)) return; // a click on the picture is not a wish to stop
+          land();
           stopGlide();
           byHand = false;
           gesture = null;
@@ -413,11 +493,12 @@ export function Descent() {
         const listeners = new AbortController();
         const on = { passive: true, signal: listeners.signal };
         window.addEventListener("wheel", onWheel, on);
+        stage.addEventListener("touchmove", hold, { passive: false, signal: listeners.signal });
         window.addEventListener("touchstart", onTouchStart, on);
         window.addEventListener("touchmove", onTouchMove, on);
         window.addEventListener("touchend", onTouchEnd, on);
         window.addEventListener("touchcancel", onTouchEnd, on);
-        window.addEventListener("keydown", onKey, on);
+        window.addEventListener("keydown", onKey, { signal: listeners.signal });
         window.addEventListener("pointerdown", onPointer, on);
 
         /*
@@ -437,7 +518,7 @@ export function Descent() {
         let lastTime = 0;
         const settle = gsap
           .delayedCall(QUIET, () => {
-            if (gesture || glide) return;
+            if (gesture || glide || flying()) return;
             place(lastY, 0);
             // The end of a glide from the dive, or from below, ran into the film.
             if (byHand && scene > 0 && lastY >= at.dive - 1 && lastY <= at.release) glideTo(rest(scene));
@@ -454,6 +535,12 @@ export function Descent() {
             const time = (now - lastTime) / 1000;
             lastY = y;
             lastTime = now;
+            const way = flying();
+            if (way) {
+              // The film starts as soon as the screen is the visitor's own.
+              if (way.to && y >= at.dive - 1) show(1, false);
+              return;
+            }
             // More than a screen in one frame is a jump (a reload, a script), not a scroll.
             if (Math.abs(step) > at.H) {
               stopGlide();
@@ -476,7 +563,12 @@ export function Descent() {
             at = map();
             top = self.start;
             lastY = Math.max(0, self.scroll() - self.start);
-            if (kept && old.H !== at.H) {
+            if (flight) {
+              if (old.H === at.H) return;
+              const { to } = flight;
+              flight = null;
+              fly(to);
+            } else if (kept && old.H !== at.H) {
               // The window has a new size: stay with the scene, at its new place.
               const n = scene;
               stopGlide();
@@ -506,6 +598,7 @@ export function Descent() {
         return () => {
           document.removeEventListener("visibilitychange", wake);
           listeners.abort();
+          land();
           stopGlide();
           quiet.kill();
           settle.kill();

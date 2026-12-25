@@ -7,15 +7,29 @@ import { gsap, ScrollTrigger, MOTION_OK } from "./gsap";
 
 let active: Lenis | null = null;
 
+type ScrollOptions = {
+  offset?: number;
+  onDone?: () => void;
+  /** Take this many seconds, whatever the visitor's wheel or finger does meanwhile. `haltScroll` or another one of these ends it. */
+  seconds?: number;
+  ease?: (t: number) => number;
+};
+
 /** Scrolls to an element or a position: smoothly through Lenis, or at once with reduced motion. */
-export function scrollToTarget(target: HTMLElement | number, { offset = 0, onDone }: { offset?: number; onDone?: () => void } = {}) {
+export function scrollToTarget(target: HTMLElement | number, { offset = 0, onDone, seconds, ease }: ScrollOptions = {}) {
   if (active) {
-    active.scrollTo(target, { offset, onComplete: () => onDone?.() });
+    const own = seconds ? { duration: seconds, easing: ease, lock: true, force: true } : {};
+    active.scrollTo(target, { offset, onComplete: () => onDone?.(), ...own });
     return;
   }
   const y = typeof target === "number" ? target : target.getBoundingClientRect().top + window.scrollY;
   window.scrollTo(0, y + offset);
   onDone?.();
+}
+
+/** Ends a scroll of ours where it is. */
+export function haltScroll() {
+  active?.reset();
 }
 
 /*
@@ -41,7 +55,7 @@ export function SmoothScroll() {
 
       // While Lenis is still gliding after a wheel it would undo a native keyboard scroll: end the glide first.
       const onKey = (e: KeyboardEvent) => {
-        if (!SCROLL_KEYS.has(e.key) || !lenis.isScrolling) return;
+        if (e.defaultPrevented || !SCROLL_KEYS.has(e.key) || !lenis.isScrolling) return;
         lenis.stop();
         lenis.start();
       };
