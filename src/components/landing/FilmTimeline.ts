@@ -699,12 +699,16 @@ export function filmTimeline(root: HTMLElement, tl: gsap.core.Timeline): gsap.co
       else start();
     });
     watch.observe(root);
+    // The day of the meeting is filled in by the browser: the caret has to know the new letters.
+    const reread = new MutationObserver(() => start());
+    reread.observe(rows[0].value, { characterData: true, childList: true, subtree: true });
     const ears = new AbortController();
     listen(ears.signal);
     document.fonts?.ready.then(() => live && start());
     return () => {
       live = false;
       watch.disconnect();
+      reread.disconnect();
       ears.abort();
       rest(false);
       restore(root);

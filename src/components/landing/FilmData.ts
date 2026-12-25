@@ -7,7 +7,9 @@ import { VOICES, type Voice } from "./voices";
   (30, 30, 20, 20), and an area under 75 is shown as a low one.
 */
 
-export const MEETING = ["Q3 board review,", "Thursday 10:00"];
+export const MEETING = "Q3 board review,";
+/** The longest day the second line can have. */
+export const LONGEST = "Wednesday 10:00".length;
 export const MUST_LAND = ["Churn is falling.", "Hiring holds to plan.", "Fund it this quarter."];
 
 /*

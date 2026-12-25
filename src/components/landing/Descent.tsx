@@ -7,6 +7,7 @@ import { gsap, MOTION_OK, ScrollTrigger, useGSAP } from "@/components/motion/gsa
 import { scrollToTarget } from "@/components/motion/SmoothScroll";
 import { Film, filmTimeline } from "./Film";
 import { FILM_SCENES } from "./FilmTimeline";
+import { RoomLights } from "./RoomLights";
 import styles from "./Descent.module.css";
 import theme from "./theme.module.css";
 
@@ -540,6 +541,7 @@ export function Descent() {
               sizes="(max-width: 820px) max(100vw, 105vh), max(100vw, 175vh)"
               className={styles.cover}
             />
+            <RoomLights ratio={PHOTO} screen={LAPTOP} />
           </div>
           <div className={styles.close} data-part="close" aria-hidden="true">
             <Image src="/landing/room-night-close.webp" alt="" fill loading="eager" fetchPriority="low" sizes="1092px" />

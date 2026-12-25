@@ -4,6 +4,7 @@ import { useRef } from "react";
 import Image from "next/image";
 import { AuthLink } from "@/components/home/AuthLink";
 import { gsap, MOTION_OK, ScrollTrigger, useGSAP } from "@/components/motion/gsap";
+import { useMeetingDay } from "./storyTime";
 import styles from "./Surface.module.css";
 import theme from "./theme.module.css";
 
@@ -15,6 +16,7 @@ const BAR_WHITE = 1.3; // closer than this, bright sky is behind the bar
 /* Back out of the screen, into the same room, in the morning. */
 export function Surface() {
   const section = useRef<HTMLElement>(null);
+  const day = useMeetingDay();
 
   useGSAP(
     () => {
@@ -73,7 +75,7 @@ export function Surface() {
         <div className={styles.scrim} data-scrim />
         <div className={`${styles.copy} ${theme.pad}`}>
           <h2 className={theme.h1}>
-            <span data-rise>Thursday, 10:00.</span> <span data-rise>You are ready.</span>
+            <span data-rise>{day}, 10:00.</span> <span data-rise>You are ready.</span>
           </h2>
           <div data-rise>
             <p className={theme.lead}>Your next big meeting is already in the calendar. Give it one evening.</p>

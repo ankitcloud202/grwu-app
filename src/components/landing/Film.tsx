@@ -1,8 +1,9 @@
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import Image from "next/image";
 import { User } from "@phosphor-icons/react";
-import { AREAS, areaX, CUTS_IN, GOOD, LINES, MEETING, MUST_LAND, profile, rim, ringPath, RUNS, SEATS, tracePath, YOU } from "./FilmData";
+import { AREAS, areaX, CUTS_IN, GOOD, LINES, LONGEST, MEETING, MUST_LAND, profile, rim, ringPath, RUNS, SEATS, tracePath, YOU } from "./FilmData";
 import { SLIDES, Slides } from "./FilmSlides";
+import { useMeetingDay } from "./storyTime";
 import styles from "./Film.module.css";
 import theme from "./theme.module.css";
 
@@ -14,18 +15,19 @@ export { filmTimeline } from "./FilmTimeline";
   scenes lie on top of each other and FilmTimeline.ts plays them. data-f marks what it moves.
 */
 export function Film() {
+  const when = `${useMeetingDay()} 10:00`;
   return (
     <div className={styles.film} data-film>
       <Scene
         first
         title="Tell it who will be there."
         lead="The meeting, the people, the messages that must land. Add your deck, and the audience reads every slide before you start."
-        label="A brief: Q3 board review, Thursday 10:00, with the CFO, the Chair and an Investor. Three messages must land: churn is falling, hiring holds to plan, fund it this quarter. All 14 slides are read."
+        label={`A brief: ${MEETING} ${when}, with the CFO, the Chair and an Investor. Three messages must land: churn is falling, hiring holds to plan, fund it this quarter. All 14 slides are read.`}
       >
         <div className={styles.brief}>
           <div className={styles.row} data-f="row">
             <span className={styles.label}>Meeting</span>
-            <Typed lines={MEETING} className={styles.meeting} />
+            <Typed lines={[MEETING, when.padEnd(LONGEST, END)]} className={styles.meeting} />
           </div>
           <div className={styles.row} data-f="row">
             <span className={styles.label}>In the room</span>
@@ -227,14 +229,19 @@ function Face({ seat, eager }: { seat: number; eager?: boolean }) {
   );
 }
 
-/* One span for each character: typing shows them in turn, so a line never moves while it is written. */
+/*
+  One span for each character: typing shows them in turn, so a line never moves while it is written. The
+  day is only known in the browser, after the timeline has taken the spans: the line always has as many as
+  the longest day, the spare ones empty, so they are never exchanged.
+*/
+const END = "\0";
 function Typed({ lines, className }: { lines: string[]; className: string }) {
   return (
     <div className={`${styles.field} ${className}`} data-f="value">
-      {lines.map((line) => (
-        <span key={line} className={styles.typed}>
+      {lines.map((line, n) => (
+        <span key={n} className={styles.typed}>
           {[...line].map((char, i) => (
-            <span key={i} data-f="char">{char}</span>
+            <span key={i} data-f="char">{char === END ? "" : char}</span>
           ))}
         </span>
       ))}

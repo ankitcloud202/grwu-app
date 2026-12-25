@@ -22,31 +22,34 @@ const THUMB = 48; /* px, the same as --thumb in the CSS */
 export function Toughness() {
   const [level, setLevel] = useState(START);
   const root = useRef<HTMLElement>(null);
-  const line = useRef<SVGSVGElement>(null);
+  const wave = useRef<SVGSVGElement>(null);
   const thumb = useRef<HTMLSpanElement>(null);
   const fill = useRef<HTMLSpanElement>(null);
   const quote = useRef<HTMLQuoteElement>(null);
-  /* One state for the slider and the line. at: position between the levels. wake: 0 is a flat line. talk: 1 while the clip plays. */
-  const live = useRef({ at: START, wake: 1, talk: 0, loud: 0, phase: 0, past: new Array<number>(RIPPLE).fill(0) });
+  /* One state for the slider and the voice. at: position between the levels. wake: 0 is a row of dots. heard: how much of the clip has played. */
+  const live = useRef<Live>({ at: START, wake: 1, talk: 0, loud: 0, phase: 0, heard: 0 });
   const dragging = useRef(false);
   const aim = useRef(START); /* where the pointer last was, between the levels */
   const now = LEVELS[level];
 
   const { playing, toggle } = useVoice({
-    onFrame(loudness, _progress, word) {
-      live.current.loud = loudness;
-      live.current.talk += (1 - live.current.talk) * 0.12;
+    onFrame(loudness, progress, word) {
+      const state = live.current;
+      state.heard = progress;
+      state.loud += (loudness - state.loud) * 0.3;
+      state.talk += (1 - state.talk) * 0.12;
+      // With reduced motion nothing else draws. The bars still say how far the clip is.
+      if (wave.current && window.matchMedia(REDUCED).matches) draw(wave.current, { ...state, talk: 0 });
       const words = quote.current?.querySelectorAll("[data-active] span");
       words?.forEach((w, i) => w.toggleAttribute("data-said", i <= word));
     },
     onEnd() {
-      live.current.loud = 0;
       gsap.to(live.current, { talk: 0, duration: 0.9, ease: "power2.out", overwrite: "auto" });
       quote.current?.querySelectorAll("[data-said]").forEach((w) => w.removeAttribute("data-said"));
     },
   });
 
-  /* Moves the thumb, its fill and the line to live.at. */
+  /* Moves the thumb, its fill and the voice to live.at. */
   const place = () => {
     const x = (live.current.at / LAST) * 100;
     if (thumb.current) thumb.current.style.transform = `translateX(${x}%)`;
@@ -57,7 +60,7 @@ export function Toughness() {
     if (window.matchMedia(REDUCED).matches) {
       live.current.at = to;
       place();
-      if (line.current) draw(line.current, live.current);
+      if (wave.current) draw(wave.current, live.current);
       return;
     }
     gsap.to(live.current, { at: to, duration, ease: "power3.out", onUpdate: place });
@@ -92,28 +95,25 @@ export function Toughness() {
 
   useGSAP(
     () => {
-      const svg = line.current!;
+      const svg = wave.current!;
+      const state = live.current;
+      // As many bars as there is room for.
+      const fit = new ResizeObserver(() => draw(svg, state));
+      fit.observe(svg);
       gsap.matchMedia().add(MOTION_OK, () => {
-        const state = live.current;
-        let owed = 0;
         const loop = (_time: number, ms: number) => {
-          // Counted in 60ths of a second, so the line moves at one speed on every display.
-          const steps = Math.min(4, ms / 16.67);
-          state.phase += steps;
-          for (owed += steps; owed >= 1; owed--) {
-            state.past.pop();
-            state.past.unshift(state.past[0] + (state.loud - state.past[0]) * 0.4);
-          }
+          // Counted in 60ths of a second, so it moves at one speed on every display.
+          state.phase += Math.min(4, ms / 16.67);
           draw(svg, state);
         };
-        // Only while the line is on screen.
+        // Only while the voice is on screen.
         const watch = new IntersectionObserver(([e]) => (e.isIntersecting ? gsap.ticker.add(loop) : gsap.ticker.remove(loop)));
         watch.observe(svg);
         let forget: (() => void) | undefined;
-        // The line is flat until you reach it, then it starts to speak.
+        // A row of dots until you reach it, then it starts to speak.
         if (svg.getBoundingClientRect().top > window.innerHeight) {
           state.wake = 0;
-          forget = whenSeen(svg, 0.78, () => gsap.to(state, { wake: 1, duration: 1.6, ease: "power2.inOut" }));
+          forget = whenSeen(svg, 0.78, () => gsap.to(state, { wake: 1, duration: 1.3, ease: "none" }));
         }
         return () => {
           watch.disconnect();
@@ -122,6 +122,7 @@ export function Toughness() {
           state.wake = 1;
         };
       });
+      return () => fit.disconnect();
     },
     { scope: root },
   );
@@ -133,10 +134,9 @@ export function Toughness() {
         <p className={theme.lead}>Slide it. This is the same CFO, asking about the same slide.</p>
       </Reveal>
 
-      <svg ref={line} className={styles.line} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" aria-hidden="true">
-        {REST.map((d, i) => (
-          <path key={i} d={d} />
-        ))}
+      <svg ref={wave} className={styles.wave} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" data-playing={!!playing || undefined} aria-hidden="true">
+        <path d={REST} />
+        <path />
       </svg>
 
       <div className={styles.answer}>
@@ -242,49 +242,50 @@ function Swap({ items, active }: { items: string[]; active: number }) {
   );
 }
 
-/* The line. Three strokes of the same voice, the last two a little behind. */
+/*
+  The voice: the recording of each level, drawn as bars, from its first word to its last. Between two
+  levels it is something of both, and a harder one is also a louder one. The first path has the bars still
+  to come, the second the ones that were heard.
+*/
 const WIDTH = 1200;
 const HEIGHT = 200;
-const POINTS = 600;
-const RIPPLE = 84; /* 60ths of a second of loudness between the middle of the line and its ends */
+const PITCH = 11; /* px from bar to bar, a little less on a phone */
+const GAIN = [0.46, 0.72, 1];
 
-type Live = { at: number; wake: number; talk: number; phase: number; past: number[] };
+type Live = { at: number; wake: number; talk: number; loud: number; phase: number; heard: number };
 
-/* A wave that is round when sharp is near 0 and a triangle when it is 1. */
-const peak = (x: number, sharp: number) => Math.asin(Math.sin(x) * sharp) / Math.asin(sharp);
+/* How loud a recording is at x (0 to 1), between its samples. */
+function loudness(level: number, x: number) {
+  const curve: number[] = VOICES[LEVELS[level].id].level;
+  const at = x * (curve.length - 1);
+  const i = Math.floor(at);
+  return (curve[i] + ((curve[i + 1] ?? 0) - curve[i]) * (at - i)) * GAIN[level];
+}
+/* Neighbours are never quite the same height. Always the same for the same bar. */
+const uneven = (i: number) => 0.74 + 0.26 * Math.abs(Math.sin(i * 12.9898));
 
-function stroke({ at, wake, talk, phase, past }: Live, echo: number) {
-  const edge = Math.min(1, Math.max(0, at / LAST));
-  const time = phase - echo * 9;
-  const sharp = 0.3 + 0.7 * edge ** 2;
-  const grain = edge ** 3 * 0.42;
-  let d = "";
-  let lastX = 0;
-  let lastY = 0;
-  for (let i = 0; i <= POINTS; i++) {
-    const x = i / POINTS;
-    const smooth = Math.sin(x * 21 - time * 0.03) * 0.72 + Math.sin(x * 8 + time * 0.017) * 0.28;
-    const rough =
-      peak(x * (90 + 115 * edge) - time * 0.1, sharp) * (0.6 + 0.4 * Math.sin(x * 43 + time * 0.04)) +
-      peak(x * 61 + time * 0.06, sharp) * 0.4 +
-      peak(x * 390 + time * 0.13, sharp) * grain;
-    const rest = 0.42 + 0.4 * edge;
-    // While the CFO speaks, the loudness leaves from the middle and travels to both ends.
-    const ago = Math.abs(x - 0.5) * 2 * (RIPPLE - 1.001);
-    const a = Math.floor(ago);
-    const heard = 0.06 + 1.15 * (past[a] + (past[a + 1] - past[a]) * (ago - a));
-    const size = Math.sin(x * Math.PI) ** 0.8 * (rest + (heard - rest) * talk) * wake * (1 - echo * 0.24);
-    const y = HEIGHT / 2 + (smooth * (1 - edge) + rough * edge) * size * HEIGHT * 0.46;
-    // Curves through the middle of each pair of points, so the line has no corners of its own.
-    const px = i * (WIDTH / POINTS);
-    d += i ? `Q${lastX} ${lastY.toFixed(1)} ${lastX + WIDTH / POINTS / 2} ${((lastY + y) / 2).toFixed(1)}` : `M0 ${y.toFixed(1)}`;
-    lastX = px;
-    lastY = y;
+function bars({ at, wake, talk, loud, phase, heard }: Live, count: number) {
+  const low = Math.min(LAST - 1, Math.max(0, Math.floor(at)));
+  const part = Math.min(1, Math.max(0, at - low));
+  const paths = ["", ""];
+  for (let i = 0; i < count; i++) {
+    const x = (i + 0.5) / count;
+    const own = loudness(low, x) * (1 - part) + loudness(low + 1, x) * part;
+    const breath = 1 + 0.1 * Math.sin(x * 9 - phase * 0.035) * (1 - talk);
+    // The word being said stands out from the others.
+    const near = Math.exp(-(((x - heard) / 0.035) ** 2)) * loud * talk;
+    // They get up one after the other, from the left.
+    const up = 1 - (1 - Math.min(1, Math.max(0, wake * 1.7 - x * 0.7))) ** 3;
+    const half = Math.min(1, own * uneven(i) * breath * (1 + 0.35 * near) + 0.06 * near) * up * HEIGHT * 0.47 + 0.01;
+    const px = (x * WIDTH).toFixed(1);
+    paths[x <= heard ? 1 : 0] += `M${px} ${(HEIGHT / 2 - half).toFixed(2)}V${(HEIGHT / 2 + half).toFixed(2)}`;
   }
-  return `${d}L${WIDTH} ${lastY.toFixed(1)}`;
+  return paths;
 }
 function draw(svg: SVGSVGElement, state: Live) {
-  for (let i = 0; i < svg.children.length; i++) svg.children[i].setAttribute("d", stroke(state, svg.children.length - 1 - i));
+  const width = svg.clientWidth;
+  const count = Math.round(width / (width < 600 ? PITCH * 0.62 : PITCH));
+  bars(state, count).forEach((d, i) => svg.children[i].setAttribute("d", d));
 }
-/* Drawn on the server too, so the line is there with no JavaScript. The last one is on top. */
-const REST = [2, 1, 0].map((echo) => stroke({ at: START, wake: 1, talk: 0, phase: 0, past: new Array(RIPPLE).fill(0) }, echo));
+/* Drawn on the server too, so the voice is there with no JavaScript. */
+const REST = bars({ at: START, wake: 1, talk: 0, loud: 0, phase: 0, heard: 0 }, 64)[0];

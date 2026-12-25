@@ -1,0 +1,46 @@
+/* Only where the motion can run. The same condition is LIVE in RoomLights.tsx. */
+.lights { display: none; }
+
+/* The photograph as object-fit: cover draws it, so a place in the picture is a place in here. */
+.picture {
+  --dim: 78%;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100cqw, 100cqh * var(--ratio));
+  aspect-ratio: var(--ratio);
+  transform: translate(-50%, -50%);
+}
+.picture > * { position: absolute; }
+.preview { inset: 0; background-size: 100% 100%; }
+
+/* What is still dark. The two meet at the far edge of the table, one fading into the other. */
+.sky,
+.table { inset: 0; background: color-mix(in srgb, var(--grwu-ink) var(--dim), transparent); }
+.sky { mask-image: linear-gradient(to bottom, var(--grwu-ink) 46%, transparent 62%); }
+.table { mask-image: linear-gradient(to bottom, transparent 44%, var(--grwu-ink) 58%); }
+
+/* The laptop's screen, switched off, and its reflection in the table. */
+.laptop {
+  top: var(--y);
+  left: var(--x);
+  width: var(--w);
+  height: var(--h);
+  background: color-mix(in srgb, var(--grwu-ink) 94%, var(--grwu-sky));
+}
+.laptop::after {
+  content: "";
+  position: absolute;
+  inset: 116% -6% -136%;
+  background: color-mix(in srgb, var(--grwu-ink) 82%, transparent);
+  filter: blur(0.35cqw);
+}
+
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) and (min-height: 500px) {
+  .lights { display: block; position: absolute; inset: 0; overflow: hidden; container-type: size; pointer-events: none; animation: lift 0.8s 6s forwards; }
+  .lights[data-lights="wait"] { animation: none; }
+  .lights[data-lights="done"] { display: none; }
+}
+@keyframes lift {
+  to { opacity: 0; visibility: hidden; }
+}
