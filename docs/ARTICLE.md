@@ -4,11 +4,11 @@
 
 ## The problem
 
-Most of us rehearse an important meeting in our heads. We read the slides one more time, we nod at our own answers, and then we walk into the board review or the renewal call. Ten minutes in, someone asks the question we had not said out loud, and the answer comes out longer and vaguer than we wanted.
+Most of us rehearse an important meeting in our heads. We read the slides one more time, we nod at our own answers, and then we walk into the presentation, the board review or the renewal call. Ten minutes in, someone asks the question we had not said out loud, and the answer comes out longer and vaguer than we wanted.
 
-The material is rarely the problem. The account manager knows the account. The founder knows the numbers. What is missing is practice with someone who pushes back. Colleagues are busy, a dry run takes an hour of a senior person's time, and asking for one can feel like admitting you are not ready. So most people skip it.
+The material is rarely the problem. The employee presenting a new idea knows it inside out. The account manager knows the account. The founder knows the numbers. What is missing is practice with someone who pushes back. Colleagues are busy, a dry run takes an hour of a senior person's time, and asking for one can feel like admitting you are not ready. So most people skip it.
 
-GRWU ("Get Ready With Us", said "grew") is my answer. You describe the meeting in your own words and attach your deck if you have one. Claude asks only what is missing, then builds a realistic audience: a persona with a name, a role, an opening line and five hard questions aimed at the weak spots. You join a room that looks like a video call and rehearse out loud, in real time, with up to three people. After the call you get a readiness score, the three fixes that matter most, and a better version of your weakest answer. Teams can invite colleagues with a link and share a rehearsal, so everyone practises for the same meeting. A member's scores stay private until that member chooses to share them.
+GRWU ("Get Ready With Us", said "grew") is my answer. You describe the meeting in your own words and attach your deck if you have one. GRWU asks only what is missing, then builds a realistic audience: a persona with a name, a role, an opening line and five hard questions aimed at the weak spots. You join a room that looks like a video call and rehearse out loud, in real time, with up to three people. After the call you get a readiness score, the three fixes that matter most, and a better version of your weakest answer. Teams can invite colleagues with a link and share a rehearsal, so everyone practises for the same meeting. A member's scores stay private until that member chooses to share them.
 
 ## How it is built
 
@@ -24,7 +24,7 @@ My first version of GRWU ran on Amplify Gen 2. To develop there, I ran a sandbox
 
 On Amplify Gen 3, the backend runs on my laptop. One command, `aws amplifygen3 local run`, starts Postgres, sign-in and the Data API in Docker. It needs no AWS account, costs nothing and touches no quota. I built and tested sign-up, teams, invites and every access rule this way before I deployed anything.
 
-Then the deploys surprised me too. My production deploys of GRWU finish in under a minute: the last twelve took between 35 and 55 seconds each, including one that applied a database migration. A fix that used to cost a coffee break now costs less time than writing the commit message. That changed how I work: I ship small changes often, because trying an idea in production is no longer expensive.
+Then the deploys surprised me too. My production deploys of GRWU finish in under a minute: the last twelve took between 35 and 57 seconds each. An earlier one that applied a database migration took 50 seconds. A fix that used to cost a coffee break now costs less time than writing the commit message. That changed how I work: I ship small changes often, because trying an idea in production is no longer expensive.
 
 The second aha was about audio. The server signs a short-lived WebSocket URL, and the browser streams audio straight to AgentCore. The voice never passes through the web servers, so the web tier stays small and the conversation stays fast.
 
@@ -38,9 +38,14 @@ A second, smaller tip: write your access rules as row level security policies in
 
 - **Put security where it cannot be skipped.** A rule in the database protects every query, whichever code sends it. The routes that still need a role check, such as teams and invites, each check the caller first.
 - **Keep the slow work off the request path.** Plans and feedback can take longer than a web request. The app saves a status, does the work, and the page polls until it is ready.
-- **Least privilege per environment.** Each Amplify environment gets its own IAM role that can touch only its bucket paths, Claude and its own agent runtime.
+- **Least privilege per environment.** Each Amplify environment gets its own IAM role that can touch only its bucket paths, its AI model and its own agent runtime.
 - **Share the brief, not the scores.** A team can practise for the same meeting: one person shares a rehearsal, and each colleague gets a private copy. The team sees how many people have practised, and nobody's score is exposed. People rehearse more when they know that nobody is watching the result.
 - **Tone matters as much as accuracy.** Feedback that reads like a judge makes people stop rehearsing. GRWU's coach, Kiko the parrot, is written to sound calm and specific: it names the real moment and gives one fix at a time.
+
+## What I would do differently
+
+- **Start on Gen 3.** I built the first version on Gen 2 and then rebuilt it. Starting with a backend that runs on my laptop would have saved me the rebuild, the waiting and the sandbox costs.
+- **Run the real production build on day one.** My first deploy failed on something that a clean install would have shown me in a minute. Next time I will run the exact Amplify build command before I write the first feature.
 
 ## Running cost
 
@@ -49,7 +54,7 @@ A second, smaller tip: write your access rules as row level security policies in
 GRWU has two kinds of cost: a small fixed base, and a cost per rehearsal.
 
 - **Hosting, sign-in and database (Amplify Gen 3):** [fill in from the bill].
-- **One rehearsal** (a plan from Claude, a live voice call on AgentCore with Nova 2.5 Sonic, and feedback from Claude): about [fill in] for a 10-minute call.
+- **One rehearsal** (the plan, a live voice call on AgentCore with Nova 2.5 Sonic, and the feedback): about [fill in] for a 10-minute call.
 - **Storage (S3):** close to zero. Briefs are deleted after 7 days.
 
 To keep costs predictable, each user can start 5 live rehearsals a day and 80 a month, a call ends after 30 minutes, and it closes after 2 minutes of silence. Over the judging period, the total came to [fill in].
@@ -60,4 +65,4 @@ To keep costs predictable, each user can start 5 live rehearsals a day and 80 a 
 - Code: https://github.com/ankitcloud202/grwu-app
 - Demo video: [link]
 
-Next time you have a board review or a renewal call coming up, say it out loud first. Get ready with us.
+Next time you have a presentation, a board review or a renewal call coming up, say it out loud first. Get ready with us.
