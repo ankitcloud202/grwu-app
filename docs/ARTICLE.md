@@ -49,20 +49,18 @@ A second, smaller tip: write your access rules as row level security policies in
 
 ## Running cost
 
-<!-- TODO before publishing: replace the bracketed values with real figures from AWS Cost Explorer after the live deploy has run for a few days. Do not publish estimates. -->
+GRWU has almost no fixed cost. What it costs depends on how much people rehearse.
 
-GRWU has two kinds of cost: a small fixed base, and a cost per rehearsal.
-
-- **Hosting, sign-in and database (Amplify Gen 3):** [fill in from the bill].
-- **One rehearsal** (the plan, a live voice call on AgentCore with Nova 2.5 Sonic, and the feedback): about [fill in] for a 10-minute call.
+- **Hosting, sign-in and database (Amplify Gen 3):** $0 a month. GRWU runs on the free Basic plan.
+- **One rehearsal** (the plan, a live voice call on AgentCore with Nova 2.5 Sonic, and the feedback): about $0.22 for a 10-minute call. The live voice is about 14 cents of that, and the plan and feedback are 7 to 8 cents. I worked this out from the AWS bill for real calls on two different days.
 - **Storage (S3):** close to zero. Briefs are deleted after 7 days.
 
-To keep costs predictable, each user can start 5 live rehearsals a day and 80 a month, a call ends after 30 minutes, and it closes after 2 minutes of silence. Over the judging period, the total came to [fill in].
+To keep costs predictable, each user can start 5 live rehearsals a day and 80 a month, a call ends after 30 minutes, and it closes after 2 minutes of silence. From 11 to 26 December 2026, all of GRWU's AI usage came to $0.87. These are list prices, before any AWS credits.
 
 ## Try it
 
 - Live app: https://grwu-app.amplify.app
 - Code: https://github.com/ankitcloud202/grwu-app
-- Demo video: [link]
+- Demo video: https://youtu.be/dV_K4PO0Vio
 
 Next time you have a presentation, a board review or a renewal call coming up, say it out loud first. Get ready with us.

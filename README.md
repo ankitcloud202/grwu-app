@@ -4,6 +4,8 @@
 
 **Live app:** https://grwu-app.amplify.app
 
+**Demo video (2:53):** https://youtu.be/dV_K4PO0Vio
+
 [![CI](https://github.com/ankitcloud202/grwu-app/actions/workflows/ci.yml/badge.svg)](https://github.com/ankitcloud202/grwu-app/actions/workflows/ci.yml)
 
 GRWU (said "grew") is a voice AI rehearsal app for teams. Before a board review, a renewal call or a client dry run, you rehearse it out loud with a live AI audience that pushes back. Then you get a readiness score and the three fixes that matter most.
