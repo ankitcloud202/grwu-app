@@ -3,13 +3,13 @@ import { getSessionCookie } from "@aws-amplifygen3/auth-js/server";
 
 /*
   Route protection (Next.js 16 Proxy, formerly Middleware).
-  - Public: the landing page, invite links (/join), the auth pages and the public API route.
+  - Public: the landing page, invite links (/join), the auth pages and the public API routes.
   - Everything else needs a session cookie; others are sent to /sign-in?next=<path>.
   - Signed-in users who open /sign-in or /sign-up go to the dashboard instead.
   This is an optimistic check on the cookie only. Every API route checks the session itself.
 */
 
-const PUBLIC_PATHS = new Set(["/", "/join", "/reset-password", "/terms", "/privacy", "/api/invites/info"]);
+const PUBLIC_PATHS = new Set(["/", "/join", "/reset-password", "/terms", "/privacy", "/api/invites/info", "/api/account/activation"]);
 const AUTH_PATHS = new Set(["/sign-in", "/sign-up", "/forgot-password"]);
 const AFTER_SIGN_IN = "/dashboard";
 
@@ -29,7 +29,10 @@ export function proxy(request: NextRequest) {
   if (AUTH_PATHS.has(pathname)) {
     // The email verification link returns to /sign-up?verified=1, signed in, to finish sign-up.
     const verifying = pathname === "/sign-up" && request.nextUrl.searchParams.has("verified");
-    return signedIn && !verifying ? NextResponse.redirect(new URL(AFTER_SIGN_IN, request.url)) : NextResponse.next();
+    // A page found that the session has ended (signed out elsewhere, or deactivated) but the old
+    // cookie is still here. Let the person sign in, or the two pages would redirect for ever.
+    const ended = pathname === "/sign-in" && request.nextUrl.searchParams.has("ended");
+    return signedIn && !verifying && !ended ? NextResponse.redirect(new URL(AFTER_SIGN_IN, request.url)) : NextResponse.next();
   }
   if (signedIn) return NextResponse.next();
 

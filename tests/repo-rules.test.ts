@@ -27,14 +27,14 @@ test("migration file names are a 14-digit time stamp and a description", () => {
 });
 
 test("every table has row level security turned on", () => {
-  assert.deepEqual(tables.sort(), ["feedback", "invites", "memberships", "rehearsals", "sessions", "teams"]);
+  assert.deepEqual(tables.sort(), ["activation_requests", "feedback", "invites", "memberships", "rehearsals", "sessions", "teams"]);
   for (const t of tables) {
     assert.match(sql, new RegExp(`alter table public\\.${t} enable row level security`), `${t} has no row level security`);
   }
 });
 
 test("team tables are never granted to browser roles", () => {
-  for (const t of ["teams", "memberships", "invites"]) {
+  for (const t of ["teams", "memberships", "invites", "activation_requests"]) {
     assert.doesNotMatch(sql, new RegExp(`grant[^;]*on public\\.${t}\\b[^;]*to (authenticated|anon)`, "i"), `${t} must stay server-only`);
   }
 });
@@ -61,9 +61,9 @@ test("every API route answers through handle(), so errors have one shape", () =>
   for (const r of routes) assert.match(read(r), /=\s*handle\(/, `${relative(root, join(root, r))} does not use handle()`);
 });
 
-test("every API route checks the signed-in user, except the public invite lookup", () => {
+test("every API route checks the signed-in user, except the invite lookup and the activation request", () => {
   const open = routes.filter((r) => !/requireUser\(\)/.test(read(r)));
-  assert.deepEqual(open, ["src/app/api/invites/info/route.ts"]);
+  assert.deepEqual(open.sort(), ["src/app/api/account/activation/route.ts", "src/app/api/invites/info/route.ts"]);
 });
 
 test("server-only modules cannot be bundled into browser code", () => {

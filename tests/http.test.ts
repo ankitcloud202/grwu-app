@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 // handle() waits for connection() so that Next.js never prerenders an API route. There is no
 // request here, so the test gives it one that resolves at once.
 mock.module("next/server", { namedExports: { connection: async () => undefined } });
-const { ApiError, body, handle } = await import("@/lib/server/http");
+const { ApiError, body, handle, sameSiteJson } = await import("@/lib/server/http");
 
 test("a result is sent as JSON", async () => {
   const res = await handle(async () => ({ id: "r1" }))();
@@ -54,4 +54,13 @@ test("a body that is not JSON is read as empty, not as a crash", async () => {
   assert.deepEqual(await body(bad), {});
   const good = new Request("http://localhost/api/team", { method: "PATCH", body: JSON.stringify({ name: "Sales" }) });
   assert.deepEqual(await body(good), { name: "Sales" });
+});
+
+test("an admin change is refused when another website could have sent it", () => {
+  const request = (headers: Record<string, string>) => new Request("https://app.example/api/admin/users/u1", { method: "PATCH", headers });
+  const json = { "content-type": "application/json" };
+  sameSiteJson(request({ ...json, "sec-fetch-site": "same-origin" }));
+  for (const bad of [{ ...json, "sec-fetch-site": "cross-site" }, { ...json, "sec-fetch-site": "same-site" }, { "content-type": "text/plain" }]) {
+    assert.throws(() => sameSiteJson(request(bad as Record<string, string>)), { code: "BAD_ORIGIN" });
+  }
 });

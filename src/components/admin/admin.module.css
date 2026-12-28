@@ -1,0 +1,52 @@
+/* Admin page: four totals and one table. On a phone the table keeps the name and the count. */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.stats dd { margin: 8px 0 0; font-size: var(--grwu-text-xl); line-height: 1; }
+
+.table { width: 100%; border-collapse: collapse; font-size: var(--grwu-text-sm); }
+.table th,
+.table td {
+  padding: 14px 16px 14px 0;
+  text-align: left;
+  vertical-align: top;
+  font-weight: 400;
+}
+.table tr > :last-child { padding-right: 0; }
+.table thead th { padding-top: 0; color: var(--grwu-slate); white-space: nowrap; }
+.table tbody tr { border-top: 1px solid color-mix(in srgb, var(--grwu-slate) 14%, transparent); }
+.table td { white-space: nowrap; }
+.table .num { text-align: right; }
+.table td.num { font-family: var(--grwu-font-mono); font-variant-numeric: tabular-nums; }
+.email { overflow-wrap: anywhere; }
+.narrow { display: none; }
+
+@media (max-width: 760px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .table .wide { display: none; }
+  .narrow { display: block; }
+  .narrow > button,
+  .narrow > span { margin-top: 8px; }
+  .table td.num,
+  .table thead .num { padding-right: 0; }
+}
+
+/* Activate and deactivate */
+.table .act { height: 36px; padding: 0 14px; }
+.actError { display: block; margin-top: 6px; white-space: normal; }
+.dialog {
+  width: min(420px, calc(100vw - 32px));
+  padding: 0;
+  border: 0;
+  border-radius: var(--grwu-radius-md);
+  background: var(--grwu-white);
+  color: var(--grwu-ink);
+  box-shadow: 0 24px 60px color-mix(in srgb, var(--grwu-ink) 30%, transparent);
+}
+.dialog::backdrop { background: color-mix(in srgb, var(--grwu-ink) 45%, transparent); }
+.dialogBody { font-family: var(--grwu-font-sans); display: grid; gap: 16px; padding: 24px; text-align: left; white-space: normal; line-height: 1.5; }
+.dialogBody h2,
+.dialogBody p { margin: 0; overflow-wrap: anywhere; }

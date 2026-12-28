@@ -18,6 +18,10 @@ test("a wrong password gives a calm message that does not say which part was wro
   assert.equal(authErrorMessage({ code: "INVALID_EMAIL_OR_PASSWORD" }), "That email and password do not match.");
 });
 
+test("a deactivated person is told so", () => {
+  assert.match(authErrorMessage({ code: "BANNED_USER", status: 403 }), /deactivated/);
+});
+
 test("rate limits are explained, by code or by status", () => {
   assert.match(authErrorMessage({ code: "over_request_rate_limit" }), /Wait a minute/);
   assert.match(authErrorMessage({ status: 429 }), /Wait a minute/);

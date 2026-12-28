@@ -39,7 +39,7 @@ test("a signed-out visitor to an app page is sent to sign in, and comes back to 
 });
 
 test("every app area is protected", () => {
-  for (const path of ["/dashboard", "/team", "/rehearsals/abc", "/rehearsals/abc/live", "/sessions/abc"]) {
+  for (const path of ["/dashboard", "/team", "/admin", "/rehearsals/abc", "/rehearsals/abc/live", "/sessions/abc"]) {
     assert.equal(visit(path).status, 307, path);
   }
 });
@@ -50,7 +50,13 @@ test("a signed-out API call gets a 401 in the app's error shape, not a redirect"
   assert.deepEqual(await res.json(), { error: { code: "SIGNED_OUT", message: "Sign in again to continue." } });
 });
 
-test("the invite lookup is the one public API route", () => {
+test("an ended session can reach the sign-in page, with the old cookie still there", () => {
+  assert.ok(passes(visit("/sign-in?ended=1&next=/dashboard", SESSION)));
+});
+
+test("two API routes are public: the invite lookup and the activation request", () => {
+  assert.ok(passes(visit("/api/account/activation")));
+  assert.equal(visit("/api/admin/users/u1").status, 401);
   assert.ok(passes(visit("/api/invites/info")));
   assert.equal(visit("/api/invites/accept").status, 401);
 });

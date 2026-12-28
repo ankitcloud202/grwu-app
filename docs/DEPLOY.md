@@ -53,6 +53,12 @@ aws amplifygen3 integration connect s3 --name grwu_files --id <BucketName> --app
 aws amplifygen3 var set AGENT_RUNTIME_ARN <AgentRuntimeArn> --app grwu-app -e preview -e production
 ```
 
+To use the admin page (`/admin`), set who may open it. The account must exist and its email must be verified. If you do not set this variable, nobody can open the page. An admin can also deactivate and activate accounts there.
+
+```bash
+aws amplifygen3 var set ADMIN_EMAILS <your email> --app grwu-app -e production
+```
+
 The S3 integration gives the app `BUCKET_NAME` and `BUCKET_REGION`. Amplify sets `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY` itself.
 
 ## 5. Deploy to preview

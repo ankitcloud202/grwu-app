@@ -4,7 +4,7 @@ import { createServerAuth } from "@aws-amplifygen3/auth-js/server";
 import { env } from "./env";
 import { ApiError } from "./http";
 
-export type Caller = { id: string; email: string; name: string };
+export type Caller = { id: string; email: string; emailVerified: boolean; name: string };
 
 /**
  * The signed-in user of this request, read from the session cookie that the browser client
@@ -19,7 +19,7 @@ export async function currentUser(): Promise<Caller | null> {
   const { data } = await auth.getUser();
   const user = data.user;
   if (!user) return null;
-  return { id: user.id, email: user.email ?? "", name: user.name ?? "" };
+  return { id: user.id, email: user.email ?? "", emailVerified: user.emailVerified === true, name: user.name ?? "" };
 }
 
 export async function requireUser(): Promise<Caller> {

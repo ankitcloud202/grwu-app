@@ -41,3 +41,13 @@ export async function body<T extends Record<string, unknown>>(request: Request):
     return {};
   }
 }
+
+/**
+ * Refuses a request that another website could make with the visitor's cookie. A browser sends
+ * Sec-Fetch-Site itself, and it cannot send JSON to another site without asking that site first.
+ */
+export function sameSiteJson(request: Request) {
+  const site = request.headers.get("sec-fetch-site");
+  const json = (request.headers.get("content-type") ?? "").toLowerCase().startsWith("application/json");
+  if ((site && site !== "same-origin") || !json) throw new ApiError("BAD_ORIGIN", "This request is not allowed.", 403);
+}

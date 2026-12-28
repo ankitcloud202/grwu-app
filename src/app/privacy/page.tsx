@@ -17,7 +17,7 @@ export default function PrivacyPage() {
         </>
       }
       lead="A rehearsal is private by default. Here is what GRWU collects, what it does with it, and what you can ask of us."
-      updated="19 December 2026"
+      updated="28 December 2026"
     >
       <h2>1. What we collect</h2>
       <ul>
@@ -58,6 +58,8 @@ export default function PrivacyPage() {
       <ul>
         <li>You, for your own rehearsals.</li>
         <li>Your team owner, for team activity and anything you choose to share.</li>
+        <li>The GRWU administrator, for your name, email address, sign-up date and how many sessions you have run. The
+          admin page never shows a rehearsal, a transcript or a score.</li>
         <li>Our service providers, limited to AWS, which hosts and processes the data under its own security and privacy
           terms.</li>
       </ul>

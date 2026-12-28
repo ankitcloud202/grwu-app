@@ -47,7 +47,8 @@ The audio goes straight from the browser to AgentCore, so it never passes throug
 
 - `rehearsals`, `sessions`, `feedback`: a signed-in user reads only their own rows through the Data API. A user can change one column only: `feedback.shared_with_owner`.
 - Shared rehearsals: a teammate never reads the shared row through the Data API. A server route lists the team's shared rehearsals after it checks the team. To practise, a teammate gets a copy that they own (`rehearsals.source_id`), so runs and scores on it are theirs only. The team sees a count of people who practised, never a score.
-- `teams`, `memberships`, `invites`: no grants to browser roles. Only the server routes in `src/app/api` change them. Each route checks the caller's session and role first.
+- `teams`, `memberships`, `invites`, `activation_requests`: no grants to browser roles. Only the server routes in `src/app/api` change them. Each route checks the caller's session and role first, or for an activation request the person's password.
+- `/admin`: a list of accounts and their session counts, for the addresses in `ADMIN_EMAILS` only. The server checks the session, that the email is verified, and the list, before it reads anything. Everyone else gets the "not found" page. It shows counts and dates, never a rehearsal, a transcript or a score. An admin can deactivate an account: the person is signed out, every sign-in is refused, and their data is kept until the account is activated again. An admin account cannot be deactivated. A deactivated person sees a screen at sign-in where they can ask to be activated again; the request shows at the top of `/admin`.
 
 ## Repository
 
@@ -176,6 +177,7 @@ Without these, the app still runs. It shows "The voice agent is not deployed yet
 | `AMPLIFY_BACKEND_PUBLISHABLE_KEY` | Amplify Gen 3, and `local run` | Everything. Safe in browser code: row level security applies. |
 | `BUCKET_NAME` | The Amplify S3 integration, or `.env.local` | Decks, session briefs, transcripts |
 | `AGENT_RUNTIME_ARN` | `aws amplifygen3 var set`, or `.env.local` | Live rehearsals |
+| `ADMIN_EMAILS` | Optional. `aws amplifygen3 var set`, or `.env.local` | Who may open `/admin`, with commas between addresses. Not set: nobody. |
 | `GRWU_AI_REGION` | Optional. Default `us-east-1` | Where Claude, Nova Sonic and AgentCore run |
 
 There are no secrets in this repository and none in the browser. Server code gets its AWS permissions from the IAM role of the Amplify environment.
@@ -196,7 +198,7 @@ See [docs/DEPLOY.md](docs/DEPLOY.md). It covers the voice agent (AWS CDK), the I
 ## Checks
 
 ```bash
-npm test             # 65 tests, about a second, no AWS and no Docker
+npm test             # 76 tests, about a second, no AWS and no Docker
 npm run typecheck    # TypeScript (makes Next.js's route types first)
 npm run lint         # ESLint
 npm run build        # production build
@@ -212,6 +214,7 @@ The tests run on Node's own test runner (`tests/`), so they add no packages. The
 | `proxy.test.ts` | Signed-out visitors are sent to sign in and come back to the same page. API calls get a 401, not a redirect. With no backend address, the app treats everyone as signed out. |
 | `http.test.ts` | An expected problem keeps its code, message and status. An unexpected error is logged, and its details never reach the browser. |
 | `auth-errors.test.ts` | After sign-in, nobody is sent to another site (open redirect). Error messages are calm and leak nothing. |
+| `admin.test.ts` | Only a listed, verified address is an admin. With no list, nobody is. Every admin function checks the caller first. Session counts belong to the right person. |
 | `limits.test.ts` | 5 rehearsals a day and 80 a month, counted by the UTC day and month. |
 | `intake-form.test.ts` | The form Claude asks stays inside the limits the page is built for, whatever the model sends. |
 | `deck-text.test.ts` | PowerPoint, Word, text and Markdown files are read correctly. A long file is shortened. A wrong or broken file is refused. |

@@ -7,6 +7,7 @@ import { EnvelopeSimple, LockSimple } from "@phosphor-icons/react";
 import { authErrorMessage, safeNext } from "@/lib/auth-errors";
 import { backend } from "@/lib/backend";
 import { api, clearPendingInvite, pendingInvite } from "@/lib/data";
+import { DeactivatedNotice } from "./DeactivatedNotice";
 import { PasswordField, SubmitButton, TextField } from "./fields";
 import styles from "./form.module.css";
 
@@ -16,6 +17,7 @@ export function SignInForm() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [deactivated, setDeactivated] = useState(false);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -27,6 +29,10 @@ export function SignInForm() {
     setBusy(true);
     try {
       const { error: signInError } = await backend().auth.signIn.email({ email: email.trim(), password });
+      if (signInError?.code === "BANNED_USER") {
+        setDeactivated(true);
+        return;
+      }
       if (signInError) {
         setError(authErrorMessage(signInError));
         return;
@@ -50,6 +56,18 @@ export function SignInForm() {
     }
   }
 
+  if (deactivated) {
+    return (
+      <DeactivatedNotice
+        email={email.trim()}
+        password={password}
+        onBack={() => {
+          setPassword("");
+          setDeactivated(false);
+        }}
+      />
+    );
+  }
 
   return (
     <>

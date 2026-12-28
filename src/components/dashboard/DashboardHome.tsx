@@ -65,7 +65,7 @@ export async function DashboardHome() {
   // Per request, never prerendered: it reads the session, and the sign-in check uses the clock.
   await connection();
   const caller = await currentUser();
-  if (!caller) redirect("/sign-in?next=/dashboard");
+  if (!caller) redirect("/sign-in?ended=1&next=/dashboard");
 
   let data: Dashboard;
   try {
