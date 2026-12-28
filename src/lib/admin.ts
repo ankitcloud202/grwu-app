@@ -33,7 +33,7 @@ export type AdminUserRow = AdminAccount & {
 /** True for an address on the list, verified or not. Such an account cannot be deactivated. */
 export const isListed = (email: string, list: string | undefined) => isAdminEmail({ email, emailVerified: true }, list);
 
-/** One row for each account with its session counts, open activation requests first, then most sessions, then newest account. */
+/** One row for each account with its session counts. viewUsers() puts them in order. */
 export function countSessions(
   accounts: AdminAccount[],
   runs: AdminRun[],
@@ -57,10 +57,42 @@ export function countSessions(
     if (at >= since) row.sessions30d += 1;
     if (!row.lastSessionAt || at > Date.parse(row.lastSessionAt)) row.lastSessionAt = run.started_at;
   }
-  return [...rows.values()].sort(
-    (a, b) =>
-      Number(b.requestedAt !== null) - Number(a.requestedAt !== null) ||
-      b.sessions - a.sessions ||
-      (b.joinedAt ?? "").localeCompare(a.joinedAt ?? ""),
-  );
+  return [...rows.values()];
+}
+
+export const SORTS = {
+  sessions: "Most sessions",
+  recent: "Last session",
+  newest: "Newest account",
+  name: "Name, A to Z",
+} as const;
+export type Sort = keyof typeof SORTS;
+
+const time = (iso: string | null) => (iso ? Date.parse(iso) : 0);
+const byName = (a: AdminUserRow, b: AdminUserRow) =>
+  (a.name || a.email).localeCompare(b.name || b.email, "en", { sensitivity: "base" });
+const newest = (a: AdminUserRow, b: AdminUserRow) => time(b.joinedAt) - time(a.joinedAt);
+const ORDER: Record<Sort, (a: AdminUserRow, b: AdminUserRow) => number> = {
+  sessions: (a, b) => b.sessions - a.sessions || newest(a, b),
+  recent: (a, b) => time(b.lastSessionAt) - time(a.lastSessionAt) || newest(a, b),
+  newest,
+  name: byName,
+};
+
+/**
+ * One page of the list. The search looks in names and emails. Open activation requests come first
+ * in every order. A page past the end gives the last page.
+ */
+export function viewUsers<T extends AdminUserRow>(users: T[], view: { search: string; sort: Sort; page: number; size: number }) {
+  const words = view.search.toLowerCase().split(/\s+/).filter(Boolean);
+  const found = users
+    .filter((u) => words.every((w) => `${u.name} ${u.email}`.toLowerCase().includes(w)))
+    .sort(
+      (a, b) =>
+        Number(b.requestedAt !== null) - Number(a.requestedAt !== null) || ORDER[view.sort](a, b) || a.email.localeCompare(b.email),
+    );
+  const pages = Math.max(1, Math.ceil(found.length / view.size));
+  const page = Math.min(Math.max(1, view.page), pages);
+  const start = (page - 1) * view.size;
+  return { rows: found.slice(start, start + view.size), found: found.length, page, pages, from: found.length ? start + 1 : 0 };
 }

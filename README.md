@@ -198,7 +198,7 @@ See [docs/DEPLOY.md](docs/DEPLOY.md). It covers the voice agent (AWS CDK), the I
 ## Checks
 
 ```bash
-npm test             # 76 tests, about a second, no AWS and no Docker
+npm test             # 80 tests, about a second, no AWS and no Docker
 npm run typecheck    # TypeScript (makes Next.js's route types first)
 npm run lint         # ESLint
 npm run build        # production build
@@ -214,7 +214,7 @@ The tests run on Node's own test runner (`tests/`), so they add no packages. The
 | `proxy.test.ts` | Signed-out visitors are sent to sign in and come back to the same page. API calls get a 401, not a redirect. With no backend address, the app treats everyone as signed out. |
 | `http.test.ts` | An expected problem keeps its code, message and status. An unexpected error is logged, and its details never reach the browser. |
 | `auth-errors.test.ts` | After sign-in, nobody is sent to another site (open redirect). Error messages are calm and leak nothing. |
-| `admin.test.ts` | Only a listed, verified address is an admin. With no list, nobody is. Every admin function checks the caller first. Session counts belong to the right person. |
+| `admin.test.ts` | Only a listed, verified address is an admin. With no list, nobody is. Every admin function checks the caller first. Session counts belong to the right person. Search, order and pages show everyone once. |
 | `limits.test.ts` | 5 rehearsals a day and 80 a month, counted by the UTC day and month. |
 | `intake-form.test.ts` | The form Claude asks stays inside the limits the page is built for, whatever the model sends. |
 | `deck-text.test.ts` | PowerPoint, Word, text and Markdown files are read correctly. A long file is shortened. A wrong or broken file is refused. |

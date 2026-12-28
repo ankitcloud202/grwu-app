@@ -50,3 +50,38 @@
 .dialogBody { font-family: var(--grwu-font-sans); display: grid; gap: 16px; padding: 24px; text-align: left; white-space: normal; line-height: 1.5; }
 .dialogBody h2,
 .dialogBody p { margin: 0; overflow-wrap: anywhere; }
+
+/* Search, order and pages */
+.tools { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; margin-bottom: 24px; }
+.search,
+.sort select {
+  height: 44px;
+  border: 1px solid color-mix(in srgb, var(--grwu-slate) 30%, transparent);
+  border-radius: var(--grwu-radius-pill);
+  background: var(--grwu-white);
+  color: var(--grwu-ink);
+}
+.search { flex: 1 1 240px; max-width: 380px; display: flex; align-items: center; gap: 8px; padding: 0 16px; color: var(--grwu-slate); }
+/* 16px text: a smaller size makes iOS zoom in on the field. */
+.search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--grwu-ink); font: 400 1rem / 1.2 var(--grwu-font-sans); }
+.search:focus-within,
+.sort select:focus-visible { outline: 2px solid var(--grwu-ink); outline-offset: 1px; }
+.sort { display: flex; align-items: center; gap: 10px; font-size: var(--grwu-text-sm); color: var(--grwu-slate); white-space: nowrap; }
+.sort select { padding: 0 14px; font: 400 1rem / 1.2 var(--grwu-font-sans); }
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  margin-top: 12px;
+  padding-top: 16px;
+  border-top: 1px solid color-mix(in srgb, var(--grwu-slate) 14%, transparent);
+}
+.pageBtn { width: 44px; padding: 0; }
+@media (max-width: 760px) {
+  .search { flex-basis: 100%; max-width: none; }
+  .sort { flex: 1; }
+  .sort select { flex: 1; min-width: 0; }
+}
